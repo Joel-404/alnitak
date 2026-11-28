@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool } from '../db/pool.js';
+import { pool } from '../db/pool.ts';
 
 const router = Router();
 
@@ -9,7 +9,7 @@ router.get('/', async (req, res) => {
   try {
     await pool.query('SELECT 1');
   } catch (err) {
-    console.error('Health check database error:', err.message);
+    console.error('Health check database error:', err instanceof Error ? err.message : err);
     database = 'unreachable';
   }
 

@@ -1,12 +1,12 @@
-import app from './app.js';
-import { env } from './config/env.js';
-import { pool } from './db/pool.js';
+import app from './app.ts';
+import { env } from './config/env.ts';
+import { pool } from './db/pool.ts';
 
 const server = app.listen(env.port, () => {
   console.log(`Alnitak API running on port ${env.port} (${env.nodeEnv})`);
 });
 
-const shutdown = (signal) => {
+const shutdown = (signal: NodeJS.Signals) => {
   console.log(`${signal} received, shutting down`);
   server.close(async () => {
     await pool.end();

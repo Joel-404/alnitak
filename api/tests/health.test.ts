@@ -1,8 +1,8 @@
-import './setup.js';
+import './setup.ts';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import app from '../src/app.js';
+import app from '../src/app.ts';
 
 describe('GET /health', () => {
   it('returns 200 and reports the database as ok', async () => {
