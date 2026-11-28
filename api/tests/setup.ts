@@ -1,6 +1,6 @@
 import { after } from 'node:test';
-import { env } from '../src/config/env.js';
-import { pool } from '../src/db/pool.js';
+import { env } from '../src/config/env.ts';
+import { pool } from '../src/db/pool.ts';
 
 if (env.nodeEnv !== 'test' || !env.databaseUrl.includes('_test')) {
   throw new Error('Tests must run with NODE_ENV=test against a *_test database');

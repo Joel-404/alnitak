@@ -1,13 +1,14 @@
-import { HttpError } from '../utils/http-error.js';
+import type { ErrorRequestHandler } from 'express';
+import { HttpError } from '../utils/http-error.ts';
 
-export const errorHandler = (err, req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
 
   if (err instanceof HttpError) {
     return res.status(err.status).json({
-      error: { message: err.message, ...(err.details && { details: err.details }) },
+      error: { message: err.message, ...(err.details !== undefined && { details: err.details }) },
     });
   }
 

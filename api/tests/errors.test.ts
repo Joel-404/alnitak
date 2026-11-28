@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
 import { z } from 'zod';
-import { validateBody } from '../src/middlewares/validate.js';
-import { notFound } from '../src/middlewares/not-found.js';
-import { errorHandler } from '../src/middlewares/error-handler.js';
-import { HttpError } from '../src/utils/http-error.js';
+import { validateBody } from '../src/middlewares/validate.ts';
+import { notFound } from '../src/middlewares/not-found.ts';
+import { errorHandler } from '../src/middlewares/error-handler.ts';
+import { HttpError } from '../src/utils/http-error.ts';
 
 const buildApp = () => {
   const app = express();
