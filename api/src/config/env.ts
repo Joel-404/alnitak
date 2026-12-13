@@ -4,6 +4,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.string().regex(/^\d+$/, 'must be a non-negative integer').transform(Number),
   DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32),
 });
 
 const result = envSchema.safeParse(process.env);
@@ -17,4 +18,5 @@ export const env = {
   nodeEnv: result.data.NODE_ENV,
   port: result.data.PORT,
   databaseUrl: result.data.DATABASE_URL,
+  jwtSecret: result.data.JWT_SECRET,
 };

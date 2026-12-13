@@ -13,8 +13,14 @@ export type NewUser = {
   name: string;
 };
 
+export type UserCredentials = {
+  user: User;
+  passwordHash: string;
+};
+
 export interface UsersRepository {
   create(data: NewUser): Promise<User | null>;
+  findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
 }
 
 type UserRow = {
@@ -49,5 +55,20 @@ export const createUsersRepository = (pool: Pool): UsersRepository => ({
       }
       throw err;
     }
+  },
+
+  async findCredentialsByEmail(email) {
+    const { rows } = await pool.query<UserRow & { password_hash: string }>(
+      `SELECT id, email, name, created_at, password_hash
+       FROM users
+       WHERE lower(email) = lower($1)`,
+      [email],
+    );
+
+    if (rows.length === 0) {
+      return null;
+    }
+
+    return { user: toUser(rows[0]), passwordHash: rows[0].password_hash };
   },
 });
