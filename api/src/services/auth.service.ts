@@ -14,6 +14,7 @@ export type LoginResult = {
 export type AuthService = {
   register(input: RegisterInput): Promise<User>;
   login(input: LoginInput): Promise<LoginResult>;
+  getCurrentUser(userId: string): Promise<User>;
 };
 
 const dummyHashPromise = argon2.hash('timing-equalizer-password');
@@ -52,5 +53,15 @@ export const createAuthService = (users: UsersRepository): AuthService => ({
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       user: credentials.user,
     };
+  },
+
+  async getCurrentUser(userId) {
+    const user = await users.findById(userId);
+
+    if (!user) {
+      throw new HttpError(401, 'Invalid or expired token');
+    }
+
+    return user;
   },
 });

@@ -28,6 +28,11 @@ const createFakeUsersRepository = () => {
       const row = saved.find((user) => user.email === email);
       return row ? { user: toUser(row), passwordHash: row.passwordHash } : null;
     },
+
+    async findById(id) {
+      const row = saved.find((user) => user.id === id);
+      return row ? toUser(row) : null;
+    },
   };
 
   return { repository, saved };

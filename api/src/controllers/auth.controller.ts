@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { AuthService } from '../services/auth.service.ts';
+import { HttpError } from '../utils/http-error.ts';
 
 export const createAuthController = (auth: AuthService) => {
   const register: RequestHandler = async (req, res) => {
@@ -12,5 +13,14 @@ export const createAuthController = (auth: AuthService) => {
     res.status(200).json(result);
   };
 
-  return { register, login };
+  const me: RequestHandler = async (req, res) => {
+    if (!req.userId) {
+      throw new HttpError(401, 'Missing or malformed Authorization header');
+    }
+
+    const user = await auth.getCurrentUser(req.userId);
+    res.status(200).json({ user });
+  };
+
+  return { register, login, me };
 };
