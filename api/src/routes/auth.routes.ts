@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { createAuthController } from '../controllers/auth.controller.ts';
+import { validateBody } from '../middlewares/validate.ts';
+import { registerSchema } from '../schemas/auth.schemas.ts';
+import type { AuthService } from '../services/auth.service.ts';
+
+export const createAuthRouter = (auth: AuthService) => {
+  const router = Router();
+  const controller = createAuthController(auth);
+
+  router.post('/register', validateBody(registerSchema), controller.register);
+
+  return router;
+};

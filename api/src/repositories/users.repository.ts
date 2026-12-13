@@ -1,0 +1,53 @@
+import type { Pool } from 'pg';
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: Date;
+};
+
+export type NewUser = {
+  email: string;
+  passwordHash: string;
+  name: string;
+};
+
+export interface UsersRepository {
+  create(data: NewUser): Promise<User | null>;
+}
+
+type UserRow = {
+  id: string;
+  email: string;
+  name: string;
+  created_at: Date;
+};
+
+const UNIQUE_VIOLATION = '23505';
+
+const toUser = (row: UserRow): User => ({
+  id: row.id,
+  email: row.email,
+  name: row.name,
+  createdAt: row.created_at,
+});
+
+export const createUsersRepository = (pool: Pool): UsersRepository => ({
+  async create({ email, passwordHash, name }) {
+    try {
+      const { rows } = await pool.query<UserRow>(
+        `INSERT INTO users (email, password_hash, name)
+         VALUES ($1, $2, $3)
+         RETURNING id, email, name, created_at`,
+        [email, passwordHash, name],
+      );
+      return toUser(rows[0]);
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === UNIQUE_VIOLATION) {
+        return null;
+      }
+      throw err;
+    }
+  },
+});
