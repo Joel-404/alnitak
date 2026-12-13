@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createAuthController } from '../controllers/auth.controller.ts';
 import { validateBody } from '../middlewares/validate.ts';
-import { registerSchema } from '../schemas/auth.schemas.ts';
+import { loginSchema, registerSchema } from '../schemas/auth.schemas.ts';
 import type { AuthService } from '../services/auth.service.ts';
 
 export const createAuthRouter = (auth: AuthService) => {
@@ -9,6 +9,7 @@ export const createAuthRouter = (auth: AuthService) => {
   const controller = createAuthController(auth);
 
   router.post('/register', validateBody(registerSchema), controller.register);
+  router.post('/login', validateBody(loginSchema), controller.login);
 
   return router;
 };

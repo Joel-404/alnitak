@@ -1,11 +1,24 @@
 import argon2 from 'argon2';
 import type { User, UsersRepository } from '../repositories/users.repository.ts';
-import type { RegisterInput } from '../schemas/auth.schemas.ts';
+import type { LoginInput, RegisterInput } from '../schemas/auth.schemas.ts';
 import { HttpError } from '../utils/http-error.ts';
+import { ACCESS_TOKEN_TTL_SECONDS, createAccessToken } from '../utils/tokens.ts';
+
+export type LoginResult = {
+  token: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  user: User;
+};
 
 export type AuthService = {
   register(input: RegisterInput): Promise<User>;
+  login(input: LoginInput): Promise<LoginResult>;
 };
+
+const dummyHashPromise = argon2.hash('timing-equalizer-password');
+
+const invalidCredentials = () => new HttpError(401, 'Invalid email or password');
 
 export const createAuthService = (users: UsersRepository): AuthService => ({
   async register({ email, password, name }) {
@@ -17,5 +30,27 @@ export const createAuthService = (users: UsersRepository): AuthService => ({
     }
 
     return user;
+  },
+
+  async login({ email, password }) {
+    const credentials = await users.findCredentialsByEmail(email);
+
+    if (!credentials) {
+      await argon2.verify(await dummyHashPromise, password);
+      throw invalidCredentials();
+    }
+
+    const valid = await argon2.verify(credentials.passwordHash, password);
+
+    if (!valid) {
+      throw invalidCredentials();
+    }
+
+    return {
+      token: createAccessToken(credentials.user.id),
+      tokenType: 'Bearer',
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      user: credentials.user,
+    };
   },
 });
