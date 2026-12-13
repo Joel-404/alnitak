@@ -38,3 +38,46 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Unique index on `lower(email)` | `UNIQUE` on `email` | Prevents duplicate accounts that differ only in letter case |
 | `TIMESTAMPTZ` | `TIMESTAMP` | Stores the time zone, avoiding errors between local time and UTC servers |
 | Schema diagram in Mermaid | An image exported from a database tool | Lives as text next to the migrations and is updated in the same pull request |
+
+## Phase 2: Authentication
+
+### Language and structure
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| TypeScript run directly by Node.js (type stripping), `tsc --noEmit` only to check types | Compiling to `dist/` with `tsc`, or JSDoc with `checkJs` | No build step and no output folder. Type checking caught a misspelled config property that had cost a debugging session in Phase 1. Only erasable syntax is allowed: no `enum` or `namespace` |
+| Environment variables validated with a zod schema | A manual list of required keys | The `env` type comes from the schema, and invalid values fail too: an empty `PORT` used to become `0` silently |
+| Layers: routes, controllers, services, repositories | SQL inside route handlers | All SQL lives in one place, and business rules are tested with in-memory fake repositories |
+| No abstraction for other database engines | A generic data layer | The schema uses PostgreSQL features on purpose (identity columns, `TIMESTAMPTZ`, expression indexes); the repository layer already contains a future change of engine |
+| Dependencies passed as arguments, wired in `app.ts` | Modules importing the pool and each other directly | `app.ts` is the only place that connects real implementations; tests swap any piece |
+
+### Errors and validation
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| One central error handler and an `HttpError` class | `try/catch` and responses in every route | Consistent JSON errors; Express 5 forwards rejected promises on its own |
+| Body-parser errors keep their own status (`413`, `415`) | Treating every unknown error as `500` | A body that is too large is the client's error, not the server's |
+| zod strips fields that are not in the schema | Passing the body through as received | Prevents mass assignment, such as sending `"role": "admin"` on registration |
+
+### Authentication
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| argon2id for password hashing | bcrypt | OWASP's first recommendation; more resistant to GPU attacks |
+| Password length capped at 128 characters | No upper limit | argon2 is slow on purpose, so huge passwords could be used to exhaust the server |
+| Insert and catch error `23505` to detect duplicate emails | Checking whether the email exists before inserting | Checking first fails under concurrency. Tested: 10 simultaneous registrations give one `201` and nine `409` |
+| Same `401` message and a decoy hash for unknown emails | Different responses, or skipping argon2 when the user does not exist | Prevents user enumeration through the message and through response time (measured 118 ms versus 2 ms without the decoy) |
+| JWT access tokens (HS256, 1 hour) with `jsonwebtoken` | Server-side sessions | Stateless API; only the user id goes in the token, because a JWT is signed, not encrypted |
+| Only `HS256` accepted when verifying | Accepting the algorithm named in the token | Blocks `alg: "none"` and algorithm-confusion attacks; covered by tests |
+| No refresh tokens or server-side logout yet | Refresh token rotation | A JWT cannot be revoked before it expires; with a 1-hour lifetime this risk is accepted for now and documented as a future improvement |
+| `BIGINT` ids returned as strings | Converting them to numbers | A `BIGINT` can exceed the largest integer JavaScript represents exactly; ids are identifiers, not numbers |
+| Rate limit of 10 failed logins per IP in 15 minutes | No limit | Stops password guessing; successful logins do not count, so normal users are never blocked. Behind a proxy the app must set `trust proxy` |
+
+### Testing
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| `node:test` with supertest | Jest or Vitest | Built into Node.js, no configuration; supertest calls the app without opening a port |
+| Dedicated `*_test` database, and tests refuse to run against any other | Testing against the development database | Tests create users; they must never touch real data |
+| Unique emails per test instead of truncating tables | Cleaning tables between tests | Node runs test files in parallel; truncating from one file could delete data another file is using |
+| Integration tests for endpoints, unit tests with fakes for services | Only one kind | Integration tests prove the real flow; unit tests check business rules in milliseconds |

@@ -6,15 +6,18 @@ Named after the star in Orion's Belt, one of the first references used to naviga
 
 ## Status
 
-In development. Phase 1 (foundation) complete; next: authentication.
+In development. Phase 2 (authentication) complete; next: job applications with status history.
 
 ## Tech stack
 
-- **API:** Node.js, Express
-- **Database:** PostgreSQL
-- **Background worker:** Java, Spring Boot
-- **AI:** Claude API
-- **Frontend:** HTML, CSS, JavaScript
+- **API:** Node.js, Express 5, TypeScript
+- **Database:** PostgreSQL, versioned SQL migrations with node-pg-migrate
+- **Authentication:** argon2id password hashing, JWT access tokens, login rate limiting
+- **Validation:** zod for request bodies and environment variables
+- **Tests:** `node:test` and supertest against a dedicated test database
+- **Background worker:** TypeScript (planned)
+- **AI:** Claude API (planned)
+- **Frontend:** HTML, CSS, TypeScript (planned)
 
 ## Architecture
 
@@ -23,12 +26,12 @@ flowchart LR
     user([User])
 
     subgraph client [Frontend]
-        web[Web client<br/>HTML, CSS, JS]
+        web[Web client<br/>HTML, CSS, TS]
     end
 
     subgraph backend [Backend]
-        api[REST API<br/>Node.js + Express]
-        worker[Background worker<br/>Spring Boot]
+        api[REST API<br/>Node.js + Express + TS]
+        worker[Background worker<br/>Node.js + TS]
     end
 
     claude[Claude API]
@@ -43,34 +46,61 @@ flowchart LR
     worker -- reminders, reports --> mail
 ```
 
-The API handles authentication, applications and AI analysis. The worker runs scheduled jobs (reminders and weekly reports) and shares the same database, so it needs no API of its own. Currently implemented: REST API and PostgreSQL.
+The API handles authentication, applications and AI analysis. The worker runs scheduled jobs (reminders and weekly reports) and shares the same database, so it needs no API of its own. Currently implemented: REST API with authentication, and PostgreSQL.
+
+Inside the API, each request flows through layers with one responsibility each:
+
+```
+routes → controllers → services → repositories → PostgreSQL
+```
+
+Only repositories contain SQL, so business rules can be tested with in-memory fakes.
+
+## API
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/health` | No | API and database status; `503` when the database is unreachable |
+| POST | `/auth/register` | No | Create an account. `409` if the email is already registered |
+| POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
+| GET | `/auth/me` | Bearer token | The authenticated user |
+
+Errors always share one shape: `{ "error": { "message": "...", "details": { ... } } }`.
 
 ## Project structure
 
 ```
 alnitak/
-├── api/                 Node.js + Express REST API
+├── api/                   Node.js + Express REST API (TypeScript)
 │   ├── src/
-│   │   ├── config/      Environment and app configuration
-│   │   ├── routes/      Endpoint definitions
-│   │   ├── controllers/ Request handling
-│   │   ├── services/    Business logic and external APIs
-│   │   ├── middlewares/ Auth, validation, error handling
-│   │   └── db/          Connection and migrations
-│   └── tests/
-├── worker/              Spring Boot service for reminders and reports
-├── frontend/            Web client
-└── docs/                Diagrams and technical documentation
+│   │   ├── config/        Environment variables, validated with zod
+│   │   ├── routes/        Endpoint definitions
+│   │   ├── controllers/   HTTP in, JSON out
+│   │   ├── services/      Business rules
+│   │   ├── repositories/  The only layer with SQL
+│   │   ├── schemas/       zod request schemas
+│   │   ├── middlewares/   Auth, validation, rate limiting, errors
+│   │   ├── utils/         Errors and JWT helpers
+│   │   ├── types/         Type extensions (Express request)
+│   │   └── db/            Connection pool and migrations
+│   └── tests/             Integration and unit tests
+├── worker/                Scheduled jobs (planned)
+├── frontend/              Web client (planned)
+└── docs/                  Diagrams and technical documentation
 ```
+
 ## Local setup
+
+Requires Node.js 24 or later (it runs TypeScript files directly) and PostgreSQL.
 
 ### Database
 
-Requires PostgreSQL. Create a dedicated user and database:
+Create a dedicated user plus a development and a test database:
 
 ```sql
 CREATE ROLE alnitak_app WITH LOGIN PASSWORD 'your_password';
 CREATE DATABASE alnitak OWNER alnitak_app;
+CREATE DATABASE alnitak_test OWNER alnitak_app;
 ```
 
 See [docs/database.md](docs/database.md) for the schema diagram and constraints.
@@ -79,19 +109,37 @@ See [docs/database.md](docs/database.md) for the schema diagram and constraints.
 
 ```bash
 cd api
-cp .env.example .env   # then fill in DATABASE_URL
 npm install
+cp .env.example .env              # fill in DATABASE_URL and JWT_SECRET
+cp .env.test.example .env.test    # same, pointing to alnitak_test
+npm run migrate -- up
 npm run dev
 ```
 
+Generate a `JWT_SECRET` (use a different one in each file):
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
 Health check: `GET http://localhost:3000/health`
+
+### Checks
+
+```bash
+npm test              # applies pending migrations to the test database first
+npm run typecheck
+npm run format:check
+```
 
 ## Challenges
 
 Real problems found while building the project and how they were solved.
 
 - **WSL could not reach PostgreSQL on Windows.** The API failed with `Connection refused`. `ip -4 addr` showed a `172.x` address: WSL was in NAT mode, so `localhost` did not point to Windows. Switching WSL to mirrored networking fixed it, verified with `psql` before touching any code.
-- **A silent typo broke the database connection.** `/health` reported the database as unreachable while PostgreSQL was running. Logging the real error revealed `client password must be a string`. Tracing the value step by step (environment config, then the pool options) found a misspelled property: JavaScript returned `undefined` without any error, and the driver fell back to default credentials. The error logging stayed in place permanently.
+- **A silent typo broke the database connection.** `/health` reported the database as unreachable while PostgreSQL was running. Logging the real error revealed `client password must be a string`. Tracing the value step by step (environment config, then the pool options) found a misspelled property: JavaScript returned `undefined` without any error, and the driver fell back to default credentials. Migrating to TypeScript later made this class of bug a compile-time error.
+- **Login response times revealed which emails were registered.** The error message was the same for a wrong password and an unknown email, but timing was not: about 118 ms versus 2 ms, because argon2 only ran when the user existed. Verifying the password against a decoy hash for unknown emails brought both cases to the same range.
+- **Concurrent registrations with the same email.** Checking whether an email exists before inserting can let two simultaneous requests both pass. Instead, the insert relies on the unique index and maps PostgreSQL error `23505` to `409`. Tested with 10 simultaneous requests: one `201`, nine `409`, no `500`.
 - **The wrong Node.js runtime.** `npm run dev` looked for `C:\Windows\src\server.js`: WSL was using the Windows Node.js inherited through the `PATH`. Installing Node.js inside Linux with nvm fixed it.
 - **Windows line endings.** Files edited in Windows mode were committed with CRLF. A `.gitattributes` rule plus `git add --renormalize` normalized the whole repository to LF and prevents it from happening again.
 
