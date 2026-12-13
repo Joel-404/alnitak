@@ -1,0 +1,213 @@
+import type { Pool } from 'pg';
+import type { ApplicationStatus, WorkMode } from '../schemas/applications.schemas.ts';
+
+export type Application = {
+  id: string;
+  company: string;
+  position: string;
+  jobUrl: string | null;
+  jobDescription: string | null;
+  platform: string | null;
+  workMode: WorkMode | null;
+  status: ApplicationStatus;
+  appliedAt: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type EditableFields = {
+  company: string;
+  position: string;
+  jobUrl: string | null;
+  jobDescription: string | null;
+  platform: string | null;
+  workMode: WorkMode | null;
+  appliedAt: string | null;
+};
+
+export type NewApplication = Pick<EditableFields, 'company' | 'position'> &
+  Partial<Omit<EditableFields, 'company' | 'position'>> & { status: ApplicationStatus };
+
+export type ApplicationChanges = Partial<EditableFields>;
+
+export type ListOptions = {
+  status?: ApplicationStatus;
+  limit: number;
+  offset: number;
+};
+
+export type ApplicationPage = {
+  items: Application[];
+  total: number;
+};
+
+export interface ApplicationsRepository {
+  create(userId: string, data: NewApplication): Promise<Application>;
+  findById(userId: string, id: string): Promise<Application | null>;
+  list(userId: string, options: ListOptions): Promise<ApplicationPage>;
+  update(userId: string, id: string, changes: ApplicationChanges): Promise<Application | null>;
+  delete(userId: string, id: string): Promise<boolean>;
+}
+
+type ApplicationRow = {
+  id: string;
+  company: string;
+  position: string;
+  job_url: string | null;
+  job_description: string | null;
+  platform: string | null;
+  work_mode: WorkMode | null;
+  status: ApplicationStatus;
+  applied_at: string | null;
+  created_at: Date;
+  updated_at: Date;
+};
+
+// applied_at is a DATE. pg would turn it into a JS Date at local midnight,
+// which can shift the day depending on the server time zone, so it is read as text.
+const COLUMNS = `id, company, position, job_url, job_description, platform, work_mode,
+  status, applied_at::text AS applied_at, created_at, updated_at`;
+
+// Fixed map from API field to column. Column names never come from the request.
+const EDITABLE_COLUMNS: Record<keyof EditableFields, string> = {
+  company: 'company',
+  position: 'position',
+  jobUrl: 'job_url',
+  jobDescription: 'job_description',
+  platform: 'platform',
+  workMode: 'work_mode',
+  appliedAt: 'applied_at',
+};
+
+const toApplication = (row: ApplicationRow): Application => ({
+  id: row.id,
+  company: row.company,
+  position: row.position,
+  jobUrl: row.job_url,
+  jobDescription: row.job_description,
+  platform: row.platform,
+  workMode: row.work_mode,
+  status: row.status,
+  appliedAt: row.applied_at,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+export const createApplicationsRepository = (pool: Pool): ApplicationsRepository => {
+  const findById = async (userId: string, id: string): Promise<Application | null> => {
+    const { rows } = await pool.query<ApplicationRow>(
+      `SELECT ${COLUMNS}
+       FROM applications
+       WHERE id = $1 AND user_id = $2`,
+      [id, userId],
+    );
+
+    return rows.length === 0 ? null : toApplication(rows[0]);
+  };
+
+  return {
+    async create(userId, data) {
+      const client = await pool.connect();
+
+      try {
+        await client.query('BEGIN');
+
+        const { rows } = await client.query<ApplicationRow>(
+          `INSERT INTO applications
+             (user_id, company, position, job_url, job_description, platform, work_mode, status, applied_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING ${COLUMNS}`,
+          [
+            userId,
+            data.company,
+            data.position,
+            data.jobUrl ?? null,
+            data.jobDescription ?? null,
+            data.platform ?? null,
+            data.workMode ?? null,
+            data.status,
+            data.appliedAt ?? null,
+          ],
+        );
+
+        await client.query(
+          `INSERT INTO application_events (application_id, from_status, to_status)
+           VALUES ($1, NULL, $2)`,
+          [rows[0].id, rows[0].status],
+        );
+
+        await client.query('COMMIT');
+        return toApplication(rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    findById,
+
+    async list(userId, { status, limit, offset }) {
+      const filter = `WHERE user_id = $1 AND ($2::text IS NULL OR status = $2)`;
+      const params = [userId, status ?? null];
+
+      const [items, count] = await Promise.all([
+        pool.query<ApplicationRow>(
+          `SELECT ${COLUMNS}
+           FROM applications
+           ${filter}
+           ORDER BY created_at DESC, id DESC
+           LIMIT $3 OFFSET $4`,
+          [...params, limit, offset],
+        ),
+        pool.query<{ total: string }>(
+          `SELECT count(*) AS total
+           FROM applications
+           ${filter}`,
+          params,
+        ),
+      ]);
+
+      return { items: items.rows.map(toApplication), total: Number(count.rows[0].total) };
+    },
+
+    async update(userId, id, changes) {
+      const assignments: string[] = [];
+      const values: unknown[] = [];
+
+      for (const [field, column] of Object.entries(EDITABLE_COLUMNS)) {
+        const value = changes[field as keyof EditableFields];
+        if (value !== undefined) {
+          values.push(value);
+          assignments.push(`${column} = $${values.length}`);
+        }
+      }
+
+      if (assignments.length === 0) {
+        return findById(userId, id);
+      }
+
+      values.push(id, userId);
+      const { rows } = await pool.query<ApplicationRow>(
+        `UPDATE applications
+         SET ${assignments.join(', ')}, updated_at = now()
+         WHERE id = $${values.length - 1} AND user_id = $${values.length}
+         RETURNING ${COLUMNS}`,
+        values,
+      );
+
+      return rows.length === 0 ? null : toApplication(rows[0]);
+    },
+
+    async delete(userId, id) {
+      const { rowCount } = await pool.query(
+        `DELETE FROM applications
+         WHERE id = $1 AND user_id = $2`,
+        [id, userId],
+      );
+
+      return rowCount === 1;
+    },
+  };
+};
