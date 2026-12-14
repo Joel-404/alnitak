@@ -5,6 +5,7 @@ PostgreSQL schema, managed with versioned SQL migrations in `api/src/db/migratio
 ```mermaid
 erDiagram
     users ||--o{ applications : "has"
+    applications ||--o{ application_events : "has"
 
     users {
         bigint id PK
@@ -29,6 +30,15 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+
+    application_events {
+        bigint id PK
+        bigint application_id FK
+        text from_status "null on the first event"
+        text to_status
+        text note "nullable"
+        timestamptz changed_at
+    }
 ```
 
 ## Constraints and indexes
@@ -40,6 +50,10 @@ erDiagram
 | applications | `status` check | Allowed values: `saved`, `applied`, `technical_test`, `interview`, `offer`, `rejected`, `withdrawn` |
 | applications | `work_mode` check | Allowed values: `remote`, `hybrid`, `onsite` |
 | applications | `applications_user_id_status_idx` | Speeds up the most common query: a user's applications filtered by status |
+| application_events | `application_id` foreign key | `ON DELETE CASCADE`: deleting an application removes its history |
+| application_events | `from_status` and `to_status` checks | Same allowed values as `applications.status`; `from_status` is null only for the first event |
+| application_events | `from_status IS DISTINCT FROM to_status` | An event must change the status; a "change" to the same status is rejected |
+| application_events | `application_events_application_id_changed_at_idx` | Reads an application's timeline in order without sorting the whole table |
 
 ## Running migrations
 
