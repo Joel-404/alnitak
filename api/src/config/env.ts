@@ -5,6 +5,12 @@ const envSchema = z.object({
   PORT: z.string().regex(/^\d+$/, 'must be a non-negative integer').transform(Number),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
+  // Accounts that can be created from one IP per hour. Tests raise it because they register many users.
+  REGISTER_RATE_LIMIT: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'must be a positive integer')
+    .default('5')
+    .transform(Number),
 });
 
 const result = envSchema.safeParse(process.env);
@@ -19,4 +25,5 @@ export const env = {
   port: result.data.PORT,
   databaseUrl: result.data.DATABASE_URL,
   jwtSecret: result.data.JWT_SECRET,
+  registerRateLimit: result.data.REGISTER_RATE_LIMIT,
 };

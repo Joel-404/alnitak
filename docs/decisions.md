@@ -72,6 +72,7 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | No refresh tokens or server-side logout yet | Refresh token rotation | A JWT cannot be revoked before it expires; with a 1-hour lifetime this risk is accepted for now and documented as a future improvement |
 | `BIGINT` ids returned as strings | Converting them to numbers | A `BIGINT` can exceed the largest integer JavaScript represents exactly; ids are identifiers, not numbers |
 | Rate limit of 10 failed logins per IP in 15 minutes | No limit | Stops password guessing; successful logins do not count, so normal users are never blocked. Behind a proxy the app must set `trust proxy` |
+| Rate limit of 5 registrations per IP per hour, counting every attempt | No limit, or counting only successful sign-ups | Stops creating accounts in bulk and slows down probing which emails are taken through `409`. Configurable with `REGISTER_RATE_LIMIT`; the test environment raises it because the suite registers hundreds of users |
 
 ### Testing
 

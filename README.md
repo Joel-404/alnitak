@@ -12,7 +12,7 @@ In development. Phase 3 (job applications with status history) complete.
 
 - **API:** Node.js, Express 5, TypeScript
 - **Database:** PostgreSQL, versioned SQL migrations with node-pg-migrate
-- **Authentication:** argon2id password hashing, JWT access tokens, login rate limiting
+- **Authentication:** argon2id password hashing, JWT access tokens, rate limiting on login and registration
 - **Validation:** zod for request bodies and environment variables
 - **Tests:** `node:test` and supertest against a dedicated test database
 - **Background worker:** TypeScript (planned)
@@ -61,7 +61,7 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | GET | `/health` | No | API and database status; `503` when the database is unreachable |
-| POST | `/auth/register` | No | Create an account. `409` if the email is already registered |
+| POST | `/auth/register` | No | Create an account. `409` if the email is already registered. `429` after 5 attempts in an hour from the same IP |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
 | GET | `/auth/me` | Bearer token | The authenticated user |
 | POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
@@ -134,6 +134,8 @@ cp .env.test.example .env.test    # same, pointing to alnitak_test
 npm run migrate -- up
 npm run dev
 ```
+
+`REGISTER_RATE_LIMIT` sets how many accounts one IP can create per hour (default 5). `.env.test` sets it to 1000 because the tests register hundreds of users.
 
 Generate a `JWT_SECRET` (use a different one in each file):
 
