@@ -6,6 +6,7 @@ import type {
 import type {
   CreateApplicationInput,
   ListApplicationsQuery,
+  UpdateApplicationInput,
 } from '../schemas/applications.schemas.ts';
 import { HttpError } from '../utils/http-error.ts';
 
@@ -13,6 +14,7 @@ export type ApplicationsService = {
   create(userId: string, input: CreateApplicationInput): Promise<Application>;
   list(userId: string, query: ListApplicationsQuery): Promise<ApplicationPage>;
   findById(userId: string, id: string): Promise<Application>;
+  update(userId: string, id: string, changes: UpdateApplicationInput): Promise<Application>;
 };
 
 // Same response for an id that does not exist and for one that belongs to another user,
@@ -20,7 +22,7 @@ export type ApplicationsService = {
 const applicationNotFound = () => new HttpError(404, 'Application not found');
 
 export const createApplicationsService = (
-  applications: Pick<ApplicationsRepository, 'create' | 'list' | 'findById'>,
+  applications: Pick<ApplicationsRepository, 'create' | 'list' | 'findById' | 'update'>,
 ): ApplicationsService => ({
   async create(userId, input) {
     return applications.create(userId, input);
@@ -32,6 +34,16 @@ export const createApplicationsService = (
 
   async findById(userId, id) {
     const application = await applications.findById(userId, id);
+
+    if (!application) {
+      throw applicationNotFound();
+    }
+
+    return application;
+  },
+
+  async update(userId, id, changes) {
+    const application = await applications.update(userId, id, changes);
 
     if (!application) {
       throw applicationNotFound();

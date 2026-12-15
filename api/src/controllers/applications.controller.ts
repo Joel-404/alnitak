@@ -42,5 +42,10 @@ export const createApplicationsController = (service: ApplicationsService) => {
     res.status(200).json({ application });
   };
 
-  return { create, list, getById };
+  const update: RequestHandler<{ id: string }> = async (req, res) => {
+    const application = await service.update(currentUserId(req), req.params.id, req.body);
+    res.status(200).json({ application });
+  };
+
+  return { create, list, getById, update };
 };
