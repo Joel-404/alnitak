@@ -17,5 +17,12 @@ export const createApplicationStatusRouter = (service: ApplicationStatusService)
     controller.changeStatus,
   );
 
+  router.get(
+    '/:id/events',
+    requireAuth,
+    validateParams(applicationIdParamSchema),
+    controller.listHistory,
+  );
+
   return router;
 };
