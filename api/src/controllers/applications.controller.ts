@@ -1,16 +1,40 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
+import { z } from 'zod';
+import { listApplicationsQuerySchema } from '../schemas/applications.schemas.ts';
 import type { ApplicationsService } from '../services/applications.service.ts';
 import { HttpError } from '../utils/http-error.ts';
 
+const currentUserId = (req: Request) => {
+  // requireAuth sets req.userId; this guards against a route that forgets the middleware.
+  if (!req.userId) {
+    throw new HttpError(401, 'Missing or malformed Authorization header');
+  }
+  return req.userId;
+};
+
+// In Express 5 req.query is a read-only getter, so the parsed query cannot be written back
+// by a middleware the way validateBody does with req.body. It is parsed here instead.
+const parseListQuery = (req: Request) => {
+  const result = listApplicationsQuerySchema.safeParse(req.query);
+
+  if (!result.success) {
+    throw new HttpError(400, 'Invalid query parameters', z.flattenError(result.error).fieldErrors);
+  }
+
+  return result.data;
+};
+
 export const createApplicationsController = (service: ApplicationsService) => {
   const create: RequestHandler = async (req, res) => {
-    if (!req.userId) {
-      throw new HttpError(401, 'Missing or malformed Authorization header');
-    }
-
-    const application = await service.create(req.userId, req.body);
+    const application = await service.create(currentUserId(req), req.body);
     res.status(201).json({ application });
   };
 
-  return { create };
+  const list: RequestHandler = async (req, res) => {
+    const query = parseListQuery(req);
+    const page = await service.list(currentUserId(req), query);
+    res.status(200).json({ ...page, limit: query.limit, offset: query.offset });
+  };
+
+  return { create, list };
 };
