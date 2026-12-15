@@ -41,12 +41,19 @@ export type ApplicationPage = {
   total: number;
 };
 
+export type StatusChange = {
+  from: ApplicationStatus;
+  to: ApplicationStatus;
+  note?: string;
+};
+
 export interface ApplicationsRepository {
   create(userId: string, data: NewApplication): Promise<Application>;
   findById(userId: string, id: string): Promise<Application | null>;
   list(userId: string, options: ListOptions): Promise<ApplicationPage>;
   update(userId: string, id: string, changes: ApplicationChanges): Promise<Application | null>;
   delete(userId: string, id: string): Promise<boolean>;
+  changeStatus(userId: string, id: string, change: StatusChange): Promise<Application | null>;
 }
 
 type ApplicationRow = {
@@ -208,6 +215,44 @@ export const createApplicationsRepository = (pool: Pool): ApplicationsRepository
       );
 
       return rowCount === 1;
+    },
+
+    // Compare-and-set: the update only applies while the status is still `from`.
+    // A concurrent change to the same row waits for the row lock, then matches no row,
+    // so two requests can never both move the status away from the same value.
+    async changeStatus(userId, id, { from, to, note }) {
+      const client = await pool.connect();
+
+      try {
+        await client.query('BEGIN');
+
+        const { rows } = await client.query<ApplicationRow>(
+          `UPDATE applications
+           SET status = $3, updated_at = now()
+           WHERE id = $1 AND user_id = $2 AND status = $4
+           RETURNING ${COLUMNS}`,
+          [id, userId, to, from],
+        );
+
+        if (rows.length === 0) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+
+        await client.query(
+          `INSERT INTO application_events (application_id, from_status, to_status, note)
+           VALUES ($1, $2, $3, $4)`,
+          [id, from, to, note ?? null],
+        );
+
+        await client.query('COMMIT');
+        return toApplication(rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     },
   };
 };
