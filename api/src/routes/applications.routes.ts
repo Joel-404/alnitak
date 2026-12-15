@@ -24,6 +24,7 @@ export const createApplicationsRouter = (service: ApplicationsService) => {
     validateBody(updateApplicationSchema),
     controller.update,
   );
+  router.delete('/:id', requireAuth, validId, controller.remove);
 
   return router;
 };

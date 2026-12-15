@@ -47,5 +47,10 @@ export const createApplicationsController = (service: ApplicationsService) => {
     res.status(200).json({ application });
   };
 
-  return { create, list, getById, update };
+  const remove: RequestHandler<{ id: string }> = async (req, res) => {
+    await service.remove(currentUserId(req), req.params.id);
+    res.status(204).end();
+  };
+
+  return { create, list, getById, update, remove };
 };
