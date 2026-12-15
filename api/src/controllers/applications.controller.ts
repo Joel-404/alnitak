@@ -36,5 +36,11 @@ export const createApplicationsController = (service: ApplicationsService) => {
     res.status(200).json({ ...page, limit: query.limit, offset: query.offset });
   };
 
-  return { create, list };
+  // validateParams already checked that req.params.id is a well-formed id.
+  const getById: RequestHandler<{ id: string }> = async (req, res) => {
+    const application = await service.findById(currentUserId(req), req.params.id);
+    res.status(200).json({ application });
+  };
+
+  return { create, list, getById };
 };
