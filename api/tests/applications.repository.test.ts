@@ -345,4 +345,46 @@ describe('applications repository', () => {
       ]);
     });
   });
+
+  describe('listEvents', () => {
+    it('returns the timeline oldest first', async () => {
+      const userId = await createUser();
+      const app = await applications.create(userId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'saved',
+      });
+      await applications.changeStatus(userId, app.id, { from: 'saved', to: 'applied' });
+      await applications.changeStatus(userId, app.id, {
+        from: 'applied',
+        to: 'interview',
+        note: 'Phone screen',
+      });
+
+      const events = await applications.listEvents(userId, app.id);
+
+      assert.deepEqual(
+        events.map(({ fromStatus, toStatus, note }) => ({ fromStatus, toStatus, note })),
+        [
+          { fromStatus: null, toStatus: 'saved', note: null },
+          { fromStatus: 'saved', toStatus: 'applied', note: null },
+          { fromStatus: 'applied', toStatus: 'interview', note: 'Phone screen' },
+        ],
+      );
+      assert.match(events[0].id, /^\d+$/);
+      assert.ok(events[0].changedAt instanceof Date);
+    });
+
+    it('returns an empty list for another user', async () => {
+      const ownerId = await createUser();
+      const otherId = await createUser();
+      const app = await applications.create(ownerId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'saved',
+      });
+
+      assert.deepEqual(await applications.listEvents(otherId, app.id), []);
+    });
+  });
 });

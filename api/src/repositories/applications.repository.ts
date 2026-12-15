@@ -41,6 +41,14 @@ export type ApplicationPage = {
   total: number;
 };
 
+export type ApplicationEvent = {
+  id: string;
+  fromStatus: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  note: string | null;
+  changedAt: Date;
+};
+
 export type StatusChange = {
   from: ApplicationStatus;
   to: ApplicationStatus;
@@ -54,6 +62,7 @@ export interface ApplicationsRepository {
   update(userId: string, id: string, changes: ApplicationChanges): Promise<Application | null>;
   delete(userId: string, id: string): Promise<boolean>;
   changeStatus(userId: string, id: string, change: StatusChange): Promise<Application | null>;
+  listEvents(userId: string, id: string): Promise<ApplicationEvent[]>;
 }
 
 type ApplicationRow = {
@@ -68,6 +77,14 @@ type ApplicationRow = {
   applied_at: string | null;
   created_at: Date;
   updated_at: Date;
+};
+
+type ApplicationEventRow = {
+  id: string;
+  from_status: ApplicationStatus | null;
+  to_status: ApplicationStatus;
+  note: string | null;
+  changed_at: Date;
 };
 
 // applied_at is a DATE. pg would turn it into a JS Date at local midnight,
@@ -98,6 +115,14 @@ const toApplication = (row: ApplicationRow): Application => ({
   appliedAt: row.applied_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+});
+
+const toApplicationEvent = (row: ApplicationEventRow): ApplicationEvent => ({
+  id: row.id,
+  fromStatus: row.from_status,
+  toStatus: row.to_status,
+  note: row.note,
+  changedAt: row.changed_at,
 });
 
 export const createApplicationsRepository = (pool: Pool): ApplicationsRepository => {
@@ -253,6 +278,21 @@ export const createApplicationsRepository = (pool: Pool): ApplicationsRepository
       } finally {
         client.release();
       }
+    },
+
+    // The join on applications scopes the history to its owner: another user's id
+    // returns an empty list, never someone else's events.
+    async listEvents(userId, id) {
+      const { rows } = await pool.query<ApplicationEventRow>(
+        `SELECT e.id, e.from_status, e.to_status, e.note, e.changed_at
+         FROM application_events e
+         JOIN applications a ON a.id = e.application_id
+         WHERE a.id = $1 AND a.user_id = $2
+         ORDER BY e.changed_at, e.id`,
+        [id, userId],
+      );
+
+      return rows.map(toApplicationEvent);
     },
   };
 };

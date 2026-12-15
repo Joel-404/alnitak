@@ -16,7 +16,7 @@ import {
 } from '../src/schemas/applications.schemas.ts';
 import { HttpError } from '../src/utils/http-error.ts';
 
-type FakeRepository = Pick<ApplicationsRepository, 'findById' | 'changeStatus'>;
+type FakeRepository = Pick<ApplicationsRepository, 'findById' | 'changeStatus' | 'listEvents'>;
 
 const createFakeRepository = (initial: { userId: string; status: ApplicationStatus }) => {
   const application: Application = {
@@ -50,6 +50,19 @@ const createFakeRepository = (initial: { userId: string; status: ApplicationStat
       application.status = change.to;
       changes.push(change);
       return { ...application };
+    },
+
+    async listEvents(userId, id) {
+      if (userId !== initial.userId || id !== application.id) {
+        return [];
+      }
+      return changes.map((change, index) => ({
+        id: String(index + 1),
+        fromStatus: change.from,
+        toStatus: change.to,
+        note: change.note ?? null,
+        changedAt: new Date(),
+      }));
     },
   };
 
@@ -147,7 +160,7 @@ describe('applicationStatusService.changeStatus', () => {
   it('throws 409 when the status changes between the read and the update', async () => {
     const { repository, application } = createFakeRepository({ userId: '7', status: 'applied' });
     const service = createApplicationStatusService({
-      findById: repository.findById,
+      ...repository,
       async changeStatus(userId, id, change) {
         application.status = 'rejected';
         return repository.changeStatus(userId, id, change);
@@ -164,6 +177,7 @@ describe('applicationStatusService.changeStatus', () => {
     const { repository } = createFakeRepository({ userId: '7', status: 'applied' });
     let deleted = false;
     const service = createApplicationStatusService({
+      ...repository,
       async findById(userId, id) {
         return deleted ? null : repository.findById(userId, id);
       },
@@ -177,5 +191,27 @@ describe('applicationStatusService.changeStatus', () => {
       service.changeStatus('7', '1', { status: 'interview' }),
       assertHttpError(404),
     );
+  });
+});
+
+describe('applicationStatusService.listHistory', () => {
+  it('returns the events recorded for the owner', async () => {
+    const { repository } = createFakeRepository({ userId: '7', status: 'applied' });
+    const service = createApplicationStatusService(repository);
+    await service.changeStatus('7', '1', { status: 'interview', note: 'Phone screen' });
+
+    const events = await service.listHistory('7', '1');
+
+    assert.deepEqual(
+      events.map(({ fromStatus, toStatus, note }) => ({ fromStatus, toStatus, note })),
+      [{ fromStatus: 'applied', toStatus: 'interview', note: 'Phone screen' }],
+    );
+  });
+
+  it('throws 404 for another user instead of returning an empty list', async () => {
+    const { repository } = createFakeRepository({ userId: '7', status: 'applied' });
+    const service = createApplicationStatusService(repository);
+
+    await assert.rejects(service.listHistory('8', '1'), assertHttpError(404));
   });
 });

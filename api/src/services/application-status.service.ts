@@ -1,5 +1,6 @@
 import type {
   Application,
+  ApplicationEvent,
   ApplicationsRepository,
 } from '../repositories/applications.repository.ts';
 import type { ApplicationStatus, ChangeStatusInput } from '../schemas/applications.schemas.ts';
@@ -23,9 +24,10 @@ export const canTransition = (from: ApplicationStatus, to: ApplicationStatus) =>
 
 export type ApplicationStatusService = {
   changeStatus(userId: string, id: string, input: ChangeStatusInput): Promise<Application>;
+  listHistory(userId: string, id: string): Promise<ApplicationEvent[]>;
 };
 
-type Dependencies = Pick<ApplicationsRepository, 'findById' | 'changeStatus'>;
+type Dependencies = Pick<ApplicationsRepository, 'findById' | 'changeStatus' | 'listEvents'>;
 
 const applicationNotFound = () => new HttpError(404, 'Application not found');
 
@@ -60,5 +62,13 @@ export const createApplicationStatusService = (
     }
 
     return updated;
+  },
+
+  async listHistory(userId, id) {
+    if (!(await applications.findById(userId, id))) {
+      throw applicationNotFound();
+    }
+
+    return applications.listEvents(userId, id);
   },
 });

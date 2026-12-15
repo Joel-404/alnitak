@@ -12,5 +12,14 @@ export const createApplicationStatusController = (service: ApplicationStatusServ
     res.status(200).json({ application });
   };
 
-  return { changeStatus };
+  const listHistory: RequestHandler<{ id: string }> = async (req, res) => {
+    if (!req.userId) {
+      throw new HttpError(401, 'Missing or malformed Authorization header');
+    }
+
+    const events = await service.listHistory(req.userId, req.params.id);
+    res.status(200).json({ events });
+  };
+
+  return { changeStatus, listHistory };
 };
