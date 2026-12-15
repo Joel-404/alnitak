@@ -15,6 +15,7 @@ export type ApplicationsService = {
   list(userId: string, query: ListApplicationsQuery): Promise<ApplicationPage>;
   findById(userId: string, id: string): Promise<Application>;
   update(userId: string, id: string, changes: UpdateApplicationInput): Promise<Application>;
+  remove(userId: string, id: string): Promise<void>;
 };
 
 // Same response for an id that does not exist and for one that belongs to another user,
@@ -22,7 +23,7 @@ export type ApplicationsService = {
 const applicationNotFound = () => new HttpError(404, 'Application not found');
 
 export const createApplicationsService = (
-  applications: Pick<ApplicationsRepository, 'create' | 'list' | 'findById' | 'update'>,
+  applications: Pick<ApplicationsRepository, 'create' | 'list' | 'findById' | 'update' | 'delete'>,
 ): ApplicationsService => ({
   async create(userId, input) {
     return applications.create(userId, input);
@@ -50,5 +51,13 @@ export const createApplicationsService = (
     }
 
     return application;
+  },
+
+  async remove(userId, id) {
+    const deleted = await applications.delete(userId, id);
+
+    if (!deleted) {
+      throw applicationNotFound();
+    }
   },
 });
