@@ -1,18 +1,9 @@
 import './setup.ts';
-import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import app from '../src/app.ts';
-
-const password = 'correct-horse-battery';
-
-const registerAndLogin = async () => {
-  const email = `user-${randomUUID()}@example.com`;
-  await request(app).post('/auth/register').send({ email, password, name: 'Joel' });
-  const res = await request(app).post('/auth/login').send({ email, password });
-  return res.body.token as string;
-};
+import { registerAndLogin } from './helpers.ts';
 
 const create = async (token: string) => {
   const res = await request(app)
@@ -28,7 +19,7 @@ const patch = (token: string, id: string, body: object) =>
 
 describe('PATCH /applications/:id', () => {
   it('updates only the fields sent and refreshes updatedAt', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const created = await create(token);
 
     const res = await patch(token, created.id, {
@@ -47,7 +38,7 @@ describe('PATCH /applications/:id', () => {
   });
 
   it('clears an optional field with null', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const created = await create(token);
 
     const res = await patch(token, created.id, { platform: null });
@@ -57,7 +48,7 @@ describe('PATCH /applications/:id', () => {
   });
 
   it('does not change the status', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const created = await create(token);
 
     const onlyStatus = await patch(token, created.id, { status: 'offer' });
@@ -69,7 +60,7 @@ describe('PATCH /applications/:id', () => {
   });
 
   it('returns 400 for an empty body or an invalid value', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const created = await create(token);
 
     assert.equal((await patch(token, created.id, {})).status, 400);
@@ -78,8 +69,8 @@ describe('PATCH /applications/:id', () => {
   });
 
   it('returns 404 for a missing id and for another user application, without changing it', async () => {
-    const owner = await registerAndLogin();
-    const stranger = await registerAndLogin();
+    const { token: owner } = await registerAndLogin();
+    const { token: stranger } = await registerAndLogin();
     const created = await create(owner);
 
     const missing = await patch(owner, '999999999999', { company: 'X' });
