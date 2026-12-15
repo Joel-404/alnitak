@@ -6,7 +6,7 @@ Named after the star in Orion's Belt, one of the first references used to naviga
 
 ## Status
 
-In development. Phase 2 (authentication) complete; next: job applications with status history.
+In development. Phase 2 (authentication) complete; Phase 3 (job applications with status history) in progress.
 
 ## Tech stack
 
@@ -64,6 +64,20 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | POST | `/auth/register` | No | Create an account. `409` if the email is already registered |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
 | GET | `/auth/me` | Bearer token | The authenticated user |
+| POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. `422` for a transition that is not allowed, `409` if another request changed the status first |
+| GET | `/applications/:id/events` | Bearer token | The application's status history, oldest first |
+
+Another user's application always returns `404`, so the API does not reveal which ids exist.
+
+Allowed status transitions (`rejected` and `withdrawn` are final):
+
+| From | To |
+| --- | --- |
+| `saved` | `applied`, `withdrawn` |
+| `applied` | `technical_test`, `interview`, `offer`, `rejected`, `withdrawn` |
+| `technical_test` | `interview`, `offer`, `rejected`, `withdrawn` |
+| `interview` | `technical_test`, `offer`, `rejected`, `withdrawn` |
+| `offer` | `rejected`, `withdrawn` |
 
 Errors always share one shape: `{ "error": { "message": "...", "details": { ... } } }`.
 
@@ -141,6 +155,8 @@ Real problems found while building the project and how they were solved.
 - **Login response times revealed which emails were registered.** The error message was the same for a wrong password and an unknown email, but timing was not: about 118 ms versus 2 ms, because argon2 only ran when the user existed. Verifying the password against a decoy hash for unknown emails brought both cases to the same range.
 - **Concurrent registrations with the same email.** Checking whether an email exists before inserting can let two simultaneous requests both pass. Instead, the insert relies on the unique index and maps PostgreSQL error `23505` to `409`. Tested with 10 simultaneous requests: one `201`, nine `409`, no `500`.
 - **The wrong Node.js runtime.** `npm run dev` looked for `C:\Windows\src\server.js`: WSL was using the Windows Node.js inherited through the `PATH`. Installing Node.js inside Linux with nvm fixed it.
+- **Two simultaneous status changes could both succeed.** The service reads the current status, checks the transition and then updates. Two requests arriving together read the same status, both pass the check and both write an event, leaving a history that contradicts itself. The update now only applies `WHERE status = <the status that was read>`, in the same transaction as the event, so the second request matches no row and gets `409`. A repository test runs two changes on the same row at once and checks that only one event is written.
+- **A concurrency test that could not fail.** The first endpoint test for simultaneous changes still passed with the protection removed, because the requests ran one after another. The guarantee is now checked at the repository level, where two updates really overlap. The endpoint test also had a flaky assertion: with targets like `interview` and `offer`, two requests can both succeed legitimately one after the other, so it now sends only final statuses.
 - **Windows line endings.** Files edited in Windows mode were committed with CRLF. A `.gitattributes` rule plus `git add --renormalize` normalized the whole repository to LF and prevents it from happening again.
 
 See [docs/decisions.md](docs/decisions.md) for the technical decisions behind the project.
