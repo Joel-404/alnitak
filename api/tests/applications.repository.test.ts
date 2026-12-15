@@ -263,4 +263,86 @@ describe('applications repository', () => {
       assert.ok(await applications.findById(owner, created.id));
     });
   });
+
+  describe('changeStatus', () => {
+    it('updates the status and records the event in one step', async () => {
+      const userId = await createUser();
+      const app = await applications.create(userId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'applied',
+      });
+
+      const updated = await applications.changeStatus(userId, app.id, {
+        from: 'applied',
+        to: 'interview',
+        note: 'Phone screen',
+      });
+
+      assert.equal(updated?.status, 'interview');
+      assert.ok(updated && updated.updatedAt >= app.updatedAt);
+      assert.deepEqual(await eventsOf(app.id), [
+        { from_status: null, to_status: 'applied' },
+        { from_status: 'applied', to_status: 'interview' },
+      ]);
+    });
+
+    it('returns null and records nothing when the status is no longer `from`', async () => {
+      const userId = await createUser();
+      const app = await applications.create(userId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'applied',
+      });
+
+      const updated = await applications.changeStatus(userId, app.id, {
+        from: 'saved',
+        to: 'applied',
+      });
+
+      assert.equal(updated, null);
+      assert.equal((await applications.findById(userId, app.id))?.status, 'applied');
+      assert.equal((await eventsOf(app.id)).length, 1);
+    });
+
+    it('returns null and changes nothing for another user', async () => {
+      const ownerId = await createUser();
+      const otherId = await createUser();
+      const app = await applications.create(ownerId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'applied',
+      });
+
+      const updated = await applications.changeStatus(otherId, app.id, {
+        from: 'applied',
+        to: 'rejected',
+      });
+
+      assert.equal(updated, null);
+      assert.equal((await applications.findById(ownerId, app.id))?.status, 'applied');
+      assert.equal((await eventsOf(app.id)).length, 1);
+    });
+
+    it('lets only one of two concurrent changes from the same status succeed', async () => {
+      const userId = await createUser();
+      const app = await applications.create(userId, {
+        company: 'Acme',
+        position: 'Backend Developer',
+        status: 'applied',
+      });
+
+      const results = await Promise.all([
+        applications.changeStatus(userId, app.id, { from: 'applied', to: 'interview' }),
+        applications.changeStatus(userId, app.id, { from: 'applied', to: 'rejected' }),
+      ]);
+
+      const winners = results.filter((result) => result !== null);
+      assert.equal(winners.length, 1);
+      assert.deepEqual(await eventsOf(app.id), [
+        { from_status: null, to_status: 'applied' },
+        { from_status: 'applied', to_status: winners[0]?.status },
+      ]);
+    });
+  });
 });

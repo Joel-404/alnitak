@@ -1,0 +1,64 @@
+import type {
+  Application,
+  ApplicationsRepository,
+} from '../repositories/applications.repository.ts';
+import type { ApplicationStatus, ChangeStatusInput } from '../schemas/applications.schemas.ts';
+import { HttpError } from '../utils/http-error.ts';
+
+// Allowed moves between statuses. `rejected` and `withdrawn` are final.
+// Moving to the current status is not a change, so no status lists itself.
+export const STATUS_TRANSITIONS: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> =
+  {
+    saved: ['applied', 'withdrawn'],
+    applied: ['technical_test', 'interview', 'offer', 'rejected', 'withdrawn'],
+    technical_test: ['interview', 'offer', 'rejected', 'withdrawn'],
+    interview: ['technical_test', 'offer', 'rejected', 'withdrawn'],
+    offer: ['rejected', 'withdrawn'],
+    rejected: [],
+    withdrawn: [],
+  };
+
+export const canTransition = (from: ApplicationStatus, to: ApplicationStatus) =>
+  STATUS_TRANSITIONS[from].includes(to);
+
+export type ApplicationStatusService = {
+  changeStatus(userId: string, id: string, input: ChangeStatusInput): Promise<Application>;
+};
+
+type Dependencies = Pick<ApplicationsRepository, 'findById' | 'changeStatus'>;
+
+const applicationNotFound = () => new HttpError(404, 'Application not found');
+
+export const createApplicationStatusService = (
+  applications: Dependencies,
+): ApplicationStatusService => ({
+  async changeStatus(userId, id, { status: to, note }) {
+    const current = await applications.findById(userId, id);
+
+    if (!current) {
+      throw applicationNotFound();
+    }
+
+    const from = current.status;
+
+    if (!canTransition(from, to)) {
+      throw new HttpError(422, `Cannot change status from ${from} to ${to}`, {
+        from,
+        to,
+        allowed: STATUS_TRANSITIONS[from],
+      });
+    }
+
+    const updated = await applications.changeStatus(userId, id, { from, to, note });
+
+    if (!updated) {
+      // The status changed (or the application was deleted) between the read and the update.
+      if (!(await applications.findById(userId, id))) {
+        throw applicationNotFound();
+      }
+      throw new HttpError(409, 'The application status was changed by another request');
+    }
+
+    return updated;
+  },
+});
