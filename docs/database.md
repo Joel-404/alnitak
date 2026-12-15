@@ -55,6 +55,12 @@ erDiagram
 | application_events | `from_status IS DISTINCT FROM to_status` | An event must change the status; a "change" to the same status is rejected |
 | application_events | `application_events_application_id_changed_at_idx` | Reads an application's timeline in order without sorting the whole table |
 
+## Status history
+
+- Creating an application inserts the row and its first event (`from_status` null) in one transaction.
+- A status change updates `applications.status` only while it still holds the status the service checked (`WHERE status = ...`), and inserts the event in the same transaction. If another request changed the status first, nothing is written.
+- The history is read joining `application_events` with `applications` filtered by `user_id`, ordered by `changed_at` and then `id`, using `application_events_application_id_changed_at_idx`.
+
 ## Running migrations
 
 ```bash

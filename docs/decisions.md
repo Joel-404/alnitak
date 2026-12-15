@@ -81,3 +81,34 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Dedicated `*_test` database, and tests refuse to run against any other | Testing against the development database | Tests create users; they must never touch real data |
 | Unique emails per test instead of truncating tables | Cleaning tables between tests | Node runs test files in parallel; truncating from one file could delete data another file is using |
 | Integration tests for endpoints, unit tests with fakes for services | Only one kind | Integration tests prove the real flow; unit tests check business rules in milliseconds |
+
+## Phase 3: Applications
+
+### Data model
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Separate `application_events` table for status history | Only the current status on `applications` | The timeline of an application (when it moved to interview, to offer) is part of the product, and it cannot be rebuilt from the current status |
+| The first event has `from_status` null and is written by the repository together with the application | Recording only changes | Every application has a complete history from day one, and the create endpoint cannot forget it because both inserts share one transaction |
+| `CHECK (from_status IS DISTINCT FROM to_status)` | Trusting the API | The database refuses an event that does not change anything, even if a future code path skips the service rules |
+| `applied_at` read as text | Letting `pg` convert the `DATE` into a JavaScript `Date` | `pg` builds a `Date` at local midnight, which can move the day depending on the server time zone |
+| `BIGINT` ids in the URL validated with a regex of at most 18 digits | Passing any string to PostgreSQL | A malformed or out-of-range id is a `400` from validation instead of a database error turned into a `500` |
+
+### Status changes
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Status is not editable through `PATCH /applications/:id`; it changes only through `POST /applications/:id/status` | Any field, status included, editable with `PATCH` | One path for status changes means every change lands in the history with its note |
+| Allowed transitions defined as a table in the service (`STATUS_TRANSITIONS`); `rejected` and `withdrawn` are final | Allowing any change, or encoding the rules in the database | The rules are business logic, tested in milliseconds with a fake repository, and the table doubles as documentation |
+| Invalid transition returns `422` with the allowed targets in `details` | `400` | The request is well formed but breaks a business rule; the client can show which moves are possible |
+| Compare-and-set update: `UPDATE ... WHERE status = <status read by the service>`, event inserted in the same transaction | Read the status and update it without a condition, or lock the row with `SELECT ... FOR UPDATE` in the repository | Two simultaneous requests read the same status; without the condition both would pass the rules and both would write an event. With it the second request matches no row and gets `409`. The rules stay in the service instead of moving into the repository transaction |
+| `404` for another user's application, also on the history endpoint | `403`, or an empty history | The API does not reveal which ids exist |
+| Status routes in their own `application-status.*` files mounted on `/applications` | One router for every applications endpoint | Status changes and the CRUD endpoints were built in parallel; separate files keep the two lines of work from colliding |
+
+### Testing
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Concurrency tested at the repository level, plus an endpoint test with 8 simultaneous requests | Only an endpoint test | Removing the compare-and-set condition did not make the endpoint test fail: the requests happened to run one after another. The repository test runs two updates on the same row at once and does fail |
+| Concurrent endpoint test sends only final statuses (`rejected`, `withdrawn`) | Any mix of statuses | With non-final targets two requests can both succeed legitimately (`applied -> interview`, then `interview -> offer`), so "exactly one succeeds" would be a flaky assertion |
+
