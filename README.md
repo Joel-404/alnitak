@@ -6,7 +6,7 @@ Named after the star in Orion's Belt, one of the first references used to naviga
 
 ## Status
 
-In development. Phase 2 (authentication) complete; Phase 3 (job applications with status history) in progress.
+In development. Phase 3 (job applications with status history) complete.
 
 ## Tech stack
 
@@ -64,10 +64,15 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | POST | `/auth/register` | No | Create an account. `409` if the email is already registered |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
 | GET | `/auth/me` | Bearer token | The authenticated user |
+| POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
+| GET | `/applications` | Bearer token | The user's applications, newest first, with `total`. Query: `status`, `limit` (default 20, max 100), `offset` |
+| GET | `/applications/:id` | Bearer token | One application |
+| PATCH | `/applications/:id` | Bearer token | Partial update of `company`, `position`, `jobUrl`, `jobDescription`, `platform`, `workMode`, `appliedAt`; `null` clears an optional field. The status is not editable here |
+| DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
 | POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. `422` for a transition that is not allowed, `409` if another request changed the status first |
 | GET | `/applications/:id/events` | Bearer token | The application's status history, oldest first |
 
-Another user's application always returns `404`, so the API does not reveal which ids exist.
+Another user's application always returns `404`, so the API does not reveal which ids exist. A malformed id (`abc`, `0`, more than 18 digits) returns `400`.
 
 Allowed status transitions (`rejected` and `withdrawn` are final):
 

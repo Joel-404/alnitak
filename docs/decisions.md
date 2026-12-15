@@ -105,6 +105,16 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | `404` for another user's application, also on the history endpoint | `403`, or an empty history | The API does not reveal which ids exist |
 | Status routes in their own `application-status.*` files mounted on `/applications` | One router for every applications endpoint | Status changes and the CRUD endpoints were built in parallel; separate files keep the two lines of work from colliding |
 
+### CRUD endpoints
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| The owner always comes from the token (`req.userId`), and zod strips unknown body fields | Accepting a `userId` in the body | A client cannot create or move data into another user's account (mass assignment) |
+| List query parsed in the controller with `listApplicationsQuerySchema` | A `validateQuery` middleware like `validateBody` | In Express 5 `req.query` is a read-only getter, so a middleware cannot write the parsed values back |
+| List response includes `total`, `limit` and `offset` | Only the items | A client can build pagination without a second request |
+| `status` in a `PATCH` body is ignored (stripped), and a body with only `status` is a `400` | Rejecting unknown fields with `.strict()` | Clients can send back an object they received without failing, while the status still only changes through its own endpoint |
+| `DELETE` returns `204` and removes the history with `ON DELETE CASCADE` | Soft delete with a `deleted_at` column | Nothing in the product needs deleted applications back yet; soft delete can be added later with a migration |
+
 ### Testing
 
 | Decision | Alternative | Why |
