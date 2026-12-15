@@ -10,6 +10,7 @@ export const createApplicationsRouter = (service: ApplicationsService) => {
   const controller = createApplicationsController(service);
 
   router.post('/', requireAuth, validateBody(createApplicationSchema), controller.create);
+  router.get('/', requireAuth, controller.list);
 
   return router;
 };
