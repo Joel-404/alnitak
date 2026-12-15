@@ -1,18 +1,9 @@
 import './setup.ts';
-import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import app from '../src/app.ts';
-
-const password = 'correct-horse-battery';
-
-const registerAndLogin = async () => {
-  const email = `user-${randomUUID()}@example.com`;
-  await request(app).post('/auth/register').send({ email, password, name: 'Joel' });
-  const res = await request(app).post('/auth/login').send({ email, password });
-  return { token: res.body.token as string, userId: res.body.user.id as string };
-};
+import { registerAndLogin } from './helpers.ts';
 
 const createApplication = (token: string, body: object) =>
   request(app).post('/applications').set('Authorization', `Bearer ${token}`).send(body);

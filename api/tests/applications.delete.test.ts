@@ -1,18 +1,9 @@
 import './setup.ts';
-import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import app from '../src/app.ts';
-
-const password = 'correct-horse-battery';
-
-const registerAndLogin = async () => {
-  const email = `user-${randomUUID()}@example.com`;
-  await request(app).post('/auth/register').send({ email, password, name: 'Joel' });
-  const res = await request(app).post('/auth/login').send({ email, password });
-  return res.body.token as string;
-};
+import { registerAndLogin } from './helpers.ts';
 
 const create = async (token: string) => {
   const res = await request(app)
@@ -28,7 +19,7 @@ const remove = (token: string, id: string) =>
 
 describe('DELETE /applications/:id', () => {
   it('deletes the application and its history', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const id = await create(token);
 
     const res = await remove(token, id);
@@ -46,7 +37,7 @@ describe('DELETE /applications/:id', () => {
   });
 
   it('returns 404 when deleting twice', async () => {
-    const token = await registerAndLogin();
+    const { token } = await registerAndLogin();
     const id = await create(token);
 
     await remove(token, id);
@@ -56,8 +47,8 @@ describe('DELETE /applications/:id', () => {
   });
 
   it('returns 404 for another user application and keeps it', async () => {
-    const owner = await registerAndLogin();
-    const stranger = await registerAndLogin();
+    const { token: owner } = await registerAndLogin();
+    const { token: stranger } = await registerAndLogin();
     const id = await create(owner);
 
     const res = await remove(stranger, id);
