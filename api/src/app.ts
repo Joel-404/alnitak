@@ -1,7 +1,9 @@
 import express from 'express';
+import { env } from './config/env.ts';
 import { pool } from './db/pool.ts';
 import { errorHandler } from './middlewares/error-handler.ts';
 import { notFound } from './middlewares/not-found.ts';
+import { createRegisterLimiter } from './middlewares/rate-limit.ts';
 import { createApplicationsRepository } from './repositories/applications.repository.ts';
 import { createUsersRepository } from './repositories/users.repository.ts';
 import { createApplicationStatusRouter } from './routes/application-status.routes.ts';
@@ -23,7 +25,12 @@ const app = express();
 app.use(express.json());
 
 app.use('/health', healthRoutes);
-app.use('/auth', createAuthRouter(authService));
+app.use(
+  '/auth',
+  createAuthRouter(authService, {
+    registerLimiter: createRegisterLimiter({ limit: env.registerRateLimit }),
+  }),
+);
 app.use('/applications', createApplicationsRouter(applicationsService));
 app.use('/applications', createApplicationStatusRouter(applicationStatusService));
 
