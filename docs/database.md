@@ -6,6 +6,7 @@ PostgreSQL schema, managed with versioned SQL migrations in `api/src/db/migratio
 erDiagram
     users ||--o{ applications : "has"
     applications ||--o{ application_events : "has"
+    users ||--o{ resumes : "has"
 
     users {
         bigint id PK
@@ -39,6 +40,15 @@ erDiagram
         text note "nullable"
         timestamptz changed_at
     }
+
+    resumes {
+        bigint id PK
+        bigint user_id FK
+        text title
+        text content "plain text, up to 30,000 characters"
+        timestamptz created_at
+        timestamptz updated_at
+    }
 ```
 
 ## Constraints and indexes
@@ -54,6 +64,9 @@ erDiagram
 | application_events | `from_status` and `to_status` checks | Same allowed values as `applications.status`; `from_status` is null only for the first event |
 | application_events | `from_status IS DISTINCT FROM to_status` | An event must change the status; a "change" to the same status is rejected |
 | application_events | `application_events_application_id_changed_at_idx` | Reads an application's timeline in order without sorting the whole table |
+| resumes | `user_id` foreign key | `ON DELETE CASCADE`: deleting a user removes their CVs |
+| resumes | `title` and `content` length checks | 1 to 120 and 1 to 30,000 characters, the same limits the API validates. The content limit also caps the size of an AI prompt |
+| resumes | `resumes_user_id_created_at_idx` | Lists a user's CVs newest first without sorting the whole table |
 
 ## Status history
 
