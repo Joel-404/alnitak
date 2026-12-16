@@ -71,6 +71,8 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
 | POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. `422` for a transition that is not allowed, `409` if another request changed the status first |
 | GET | `/applications/:id/events` | Bearer token | The application's status history, oldest first |
+| POST | `/applications/:id/match` | Bearer token | Compare one of the user's CVs (`resumeId`) with the application's job description using Claude: score 0 to 100, verdict, strengths with evidence, gaps, and suggestions. `422` without a job description, `503` if AI is not configured |
+| GET | `/applications/:id/matches` | Bearer token | The application's analyses, newest first |
 | POST | `/resumes` | Bearer token | Store a CV as plain text (`title`, `content` up to 30,000 characters) |
 | GET | `/resumes` | Bearer token | The user's CVs, newest first, without the full text (`contentLength` instead) |
 | GET | `/resumes/:id` | Bearer token | One CV with its text |
