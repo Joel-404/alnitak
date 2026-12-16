@@ -110,7 +110,7 @@ alnitak/
 
 ## Local setup
 
-Requires Node.js 24 or later (it runs TypeScript files directly) and PostgreSQL.
+Requires Node.js 26 (it runs TypeScript files directly; the version is pinned in `api/.node-version` and `engines`) and PostgreSQL.
 
 ### Database
 
@@ -152,6 +152,32 @@ npm test              # applies pending migrations to the test database first
 npm run typecheck
 npm run format:check
 ```
+
+## Deployment
+
+The API runs on [Render](https://render.com) (web service) with a [Neon](https://neon.com) PostgreSQL database, both on free plans.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `api` |
+| Build command | `npm ci` |
+| Start command | `npm run start:production` (applies pending migrations, then starts the server) |
+| Health check path | `/health` |
+
+Environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_VERSION` | `26` |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Neon's **direct** connection string (not the `-pooler` one), with `sslmode=require` |
+| `JWT_SECRET` | A new random value used only in production |
+| `TRUST_PROXY` | `1` (Render puts one proxy in front of the service) |
+| `REGISTER_RATE_LIMIT` | Optional, defaults to `5` |
+
+Render sets `PORT` itself. The migrations use the direct connection because they take a PostgreSQL advisory lock, which a transaction-mode pooler does not keep between statements.
+
+On the free plan the service sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.
 
 ## Challenges
 
