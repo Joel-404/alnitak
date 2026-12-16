@@ -7,6 +7,9 @@ erDiagram
     users ||--o{ applications : "has"
     applications ||--o{ application_events : "has"
     users ||--o{ resumes : "has"
+    applications ||--o{ match_analyses : "has"
+    resumes |o--o{ match_analyses : "used in"
+    users ||--o{ match_analyses : "owns"
 
     users {
         bigint id PK
@@ -49,6 +52,21 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+
+    match_analyses {
+        bigint id PK
+        bigint user_id FK
+        bigint application_id FK
+        bigint resume_id FK "null if the CV was deleted"
+        smallint score "0 to 100"
+        jsonb result "verdict, summary, strengths, gaps, suggestions"
+        text model
+        text prompt_version
+        text input_hash "SHA-256 of CV, offer, model and prompt version"
+        integer input_tokens
+        integer output_tokens
+        timestamptz created_at
+    }
 ```
 
 ## Constraints and indexes
@@ -67,6 +85,12 @@ erDiagram
 | resumes | `user_id` foreign key | `ON DELETE CASCADE`: deleting a user removes their CVs |
 | resumes | `title` and `content` length checks | 1 to 120 and 1 to 30,000 characters, the same limits the API validates. The content limit also caps the size of an AI prompt |
 | resumes | `resumes_user_id_created_at_idx` | Lists a user's CVs newest first without sorting the whole table |
+| match_analyses | `application_id` and `user_id` foreign keys | `ON DELETE CASCADE`: deleting an application or a user removes its analyses |
+| match_analyses | `resume_id` foreign key | `ON DELETE SET NULL`: an analysis stays readable after its CV is deleted |
+| match_analyses | `user_id` column | Copied from the application when the row is created, so the daily quota and the cache filter by user without a join |
+| match_analyses | `score` and token checks | `score` between 0 and 100, token counts not negative |
+| match_analyses | `match_analyses_application_id_created_at_idx` | Lists an application's analyses newest first |
+| match_analyses | `match_analyses_user_id_created_at_idx` | Counts a user's analyses for the day (quota, #72) |
 
 ## Status history
 

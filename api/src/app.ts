@@ -1,50 +1,72 @@
 import express from 'express';
+import { createLlmClient } from './ai/create-llm-client.ts';
+import type { LlmClient } from './ai/llm-client.ts';
 import { env } from './config/env.ts';
 import { pool } from './db/pool.ts';
 import { errorHandler } from './middlewares/error-handler.ts';
 import { notFound } from './middlewares/not-found.ts';
 import { createRegisterLimiter } from './middlewares/rate-limit.ts';
 import { createApplicationsRepository } from './repositories/applications.repository.ts';
+import { createMatchAnalysesRepository } from './repositories/match-analyses.repository.ts';
 import { createResumesRepository } from './repositories/resumes.repository.ts';
 import { createUsersRepository } from './repositories/users.repository.ts';
 import { createApplicationStatusRouter } from './routes/application-status.routes.ts';
 import { createApplicationsRouter } from './routes/applications.routes.ts';
 import { createAuthRouter } from './routes/auth.routes.ts';
 import healthRoutes from './routes/health.routes.ts';
+import { createMatchRouter } from './routes/match.routes.ts';
 import { createResumesRouter } from './routes/resumes.routes.ts';
 import { createApplicationStatusService } from './services/application-status.service.ts';
 import { createApplicationsService } from './services/applications.service.ts';
 import { createAuthService } from './services/auth.service.ts';
+import { createMatchService } from './services/match.service.ts';
 import { createResumesService } from './services/resumes.service.ts';
 
-const usersRepository = createUsersRepository(pool);
-const authService = createAuthService(usersRepository);
-const applicationsRepository = createApplicationsRepository(pool);
-const applicationStatusService = createApplicationStatusService(applicationsRepository);
-const applicationsService = createApplicationsService(applicationsRepository);
-const resumesService = createResumesService(createResumesRepository(pool));
+type AppOptions = {
+  // Tests pass a fake client, or null to check the "not configured" path.
+  llm?: LlmClient | null;
+};
 
-const app = express();
+export const createApp = ({ llm = createLlmClient(env) }: AppOptions = {}) => {
+  const usersRepository = createUsersRepository(pool);
+  const authService = createAuthService(usersRepository);
+  const applicationsRepository = createApplicationsRepository(pool);
+  const applicationStatusService = createApplicationStatusService(applicationsRepository);
+  const applicationsService = createApplicationsService(applicationsRepository);
+  const resumesRepository = createResumesRepository(pool);
+  const resumesService = createResumesService(resumesRepository);
+  const matchService = createMatchService({
+    applications: applicationsRepository,
+    resumes: resumesRepository,
+    analyses: createMatchAnalysesRepository(pool),
+    llm,
+  });
 
-// Behind a proxy (Render), req.ip is the proxy's address unless Express trusts it to report
-// the client's IP in X-Forwarded-For. The rate limits key on req.ip, so this must be right.
-app.set('trust proxy', env.trustProxy);
-app.disable('x-powered-by');
+  const app = express();
 
-app.use(express.json());
+  // Behind a proxy (Render), req.ip is the proxy's address unless Express trusts it to report
+  // the client's IP in X-Forwarded-For. The rate limits key on req.ip, so this must be right.
+  app.set('trust proxy', env.trustProxy);
+  app.disable('x-powered-by');
 
-app.use('/health', healthRoutes);
-app.use(
-  '/auth',
-  createAuthRouter(authService, {
-    registerLimiter: createRegisterLimiter({ limit: env.registerRateLimit }),
-  }),
-);
-app.use('/applications', createApplicationsRouter(applicationsService));
-app.use('/applications', createApplicationStatusRouter(applicationStatusService));
-app.use('/resumes', createResumesRouter(resumesService));
+  app.use(express.json());
 
-app.use(notFound);
-app.use(errorHandler);
+  app.use('/health', healthRoutes);
+  app.use(
+    '/auth',
+    createAuthRouter(authService, {
+      registerLimiter: createRegisterLimiter({ limit: env.registerRateLimit }),
+    }),
+  );
+  app.use('/applications', createApplicationsRouter(applicationsService));
+  app.use('/applications', createApplicationStatusRouter(applicationStatusService));
+  app.use('/applications', createMatchRouter(matchService));
+  app.use('/resumes', createResumesRouter(resumesService));
 
-export default app;
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+};
+
+export default createApp();
