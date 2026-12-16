@@ -23,9 +23,21 @@ export type NewMatchAnalysis = {
   outputTokens: number;
 };
 
+export type AiUsage = {
+  analyses: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
 export interface MatchAnalysesRepository {
   create(data: NewMatchAnalysis): Promise<MatchAnalysis>;
   listForApplication(applicationId: string): Promise<MatchAnalysis[]>;
+  findCached(
+    userId: string,
+    applicationId: string,
+    inputHash: string,
+  ): Promise<MatchAnalysis | null>;
+  usageSince(userId: string, since: Date): Promise<AiUsage>;
 }
 
 type MatchAnalysisRow = {
@@ -90,5 +102,40 @@ export const createMatchAnalysesRepository = (pool: Pool): MatchAnalysesReposito
     );
 
     return rows.map(toMatchAnalysis);
+  },
+
+  async findCached(userId, applicationId, inputHash) {
+    const { rows } = await pool.query<MatchAnalysisRow>(
+      `SELECT ${COLUMNS}
+       FROM match_analyses
+       WHERE user_id = $1 AND application_id = $2 AND input_hash = $3
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1`,
+      [userId, applicationId, inputHash],
+    );
+
+    return rows.length === 0 ? null : toMatchAnalysis(rows[0]);
+  },
+
+  // Every row is a real model call: cache hits return an existing row and insert nothing.
+  async usageSince(userId, since) {
+    const { rows } = await pool.query<{
+      analyses: string;
+      input_tokens: string;
+      output_tokens: string;
+    }>(
+      `SELECT count(*) AS analyses,
+              COALESCE(sum(input_tokens), 0) AS input_tokens,
+              COALESCE(sum(output_tokens), 0) AS output_tokens
+       FROM match_analyses
+       WHERE user_id = $1 AND created_at >= $2`,
+      [userId, since],
+    );
+
+    return {
+      analyses: Number(rows[0].analyses),
+      inputTokens: Number(rows[0].input_tokens),
+      outputTokens: Number(rows[0].output_tokens),
+    };
   },
 });

@@ -9,15 +9,28 @@ import {
 } from '../ai/prompts/match-analysis.ts';
 import type { ApplicationsRepository } from '../repositories/applications.repository.ts';
 import type {
+  AiUsage,
   MatchAnalysesRepository,
   MatchAnalysis,
 } from '../repositories/match-analyses.repository.ts';
 import type { ResumesRepository } from '../repositories/resumes.repository.ts';
 import { HttpError } from '../utils/http-error.ts';
 
+export type MatchOutcome = {
+  analysis: MatchAnalysis;
+  // true when an identical earlier analysis was returned instead of calling the model.
+  cached: boolean;
+};
+
+export type UsageReport = {
+  today: { analyses: number; limit: number; resetsAt: Date };
+  month: AiUsage & { since: Date };
+};
+
 export type MatchService = {
-  analyze(userId: string, applicationId: string, resumeId: string): Promise<MatchAnalysis>;
+  analyze(userId: string, applicationId: string, resumeId: string): Promise<MatchOutcome>;
   list(userId: string, applicationId: string): Promise<MatchAnalysis[]>;
+  usage(userId: string): Promise<UsageReport>;
 };
 
 type Dependencies = {
@@ -25,13 +38,25 @@ type Dependencies = {
   resumes: Pick<ResumesRepository, 'findById'>;
   analyses: MatchAnalysesRepository;
   llm: LlmClient | null;
+  dailyLimit: number;
+  now?: () => Date;
 };
+
+const startOfUtcDay = (date: Date) =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+
+const startOfUtcMonth = (date: Date) =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+
+const nextUtcDay = (date: Date) => new Date(startOfUtcDay(date).getTime() + 24 * 60 * 60 * 1000);
 
 export const createMatchService = ({
   applications,
   resumes,
   analyses,
   llm,
+  dailyLimit,
+  now = () => new Date(),
 }: Dependencies): MatchService => ({
   async analyze(userId, applicationId, resumeId) {
     // Ownership first: someone else's application or CV is a 404 whatever else is wrong.
@@ -60,6 +85,25 @@ export const createMatchService = ({
       resume: resume.content,
     };
 
+    const inputHash = matchInputHash(input, llm.model);
+
+    // Same CV, offer, model and prompt as an earlier analysis of this application: reuse it.
+    // Nothing is stored and the quota is not touched.
+    const cached = await analyses.findCached(userId, applicationId, inputHash);
+    if (cached) {
+      return { analysis: cached, cached: true };
+    }
+
+    // Two requests at the same moment can both pass this check and go one over the limit.
+    // That is accepted: the limit is about cost, and one extra call is cheap.
+    const today = await analyses.usageSince(userId, startOfUtcDay(now()));
+    if (today.analyses >= dailyLimit) {
+      throw new HttpError(429, 'Daily AI analysis limit reached, try again tomorrow', {
+        limit: dailyLimit,
+        resetsAt: nextUtcDay(now()).toISOString(),
+      });
+    }
+
     let answer;
     try {
       answer = await llm.generate({
@@ -77,17 +121,19 @@ export const createMatchService = ({
       throw err;
     }
 
-    return analyses.create({
+    const analysis = await analyses.create({
       userId,
       applicationId,
       resumeId,
       result: answer.output,
       model: answer.model,
       promptVersion: MATCH_PROMPT_VERSION,
-      inputHash: matchInputHash(input, llm.model),
+      inputHash,
       inputTokens: answer.usage.inputTokens,
       outputTokens: answer.usage.outputTokens,
     });
+
+    return { analysis, cached: false };
   },
 
   async list(userId, applicationId) {
@@ -97,5 +143,18 @@ export const createMatchService = ({
     }
 
     return analyses.listForApplication(applicationId);
+  },
+
+  async usage(userId) {
+    const current = now();
+    const [today, month] = await Promise.all([
+      analyses.usageSince(userId, startOfUtcDay(current)),
+      analyses.usageSince(userId, startOfUtcMonth(current)),
+    ]);
+
+    return {
+      today: { analyses: today.analyses, limit: dailyLimit, resetsAt: nextUtcDay(current) },
+      month: { ...month, since: startOfUtcMonth(current) },
+    };
   },
 });

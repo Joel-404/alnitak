@@ -158,3 +158,13 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Checks in order: application ownership, CV ownership, job description, then AI configured | Checking AI first | Someone else's application or CV is always a 404, and the model is never called for a request that would fail anyway |
 | `createApp({ llm })` factory, default export still `createApp()` | A module-level app only | Integration tests run the real routes and database with a fake model, or with no model to test the `503` |
 | Errors from the model are logged with their kind and reason, never with the CV or the offer | Logging the request | CVs hold personal data |
+
+### AI cost control
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Cache by `input_hash` per user and application: an identical request returns the stored analysis (`200`, `cached: true`) | Calling the model every time | Pressing the button twice, or reopening an analysis, costs nothing. The hash covers CV, offer, model and prompt version, so any change is a new question |
+| The cache never crosses users | A global cache by text | Two users with the same offer text must not see each other's results, and a CV is personal data |
+| Daily quota of real model calls per user (`AI_DAILY_LIMIT`, default 10), reset at 00:00 UTC, `429` with the limit and the reset time | No limit, or a limit on every request | Spend per user is bounded. Cached answers do not count, so the limit only blocks new spending |
+| The quota check is not locked, so two simultaneous requests can go one over | A row lock or advisory lock per user | The limit exists to bound cost; one extra cheap call is not worth serializing every analysis |
+| `GET /ai/usage` reports tokens, not money | An estimated cost in dollars | Prices change and differ by model; tokens are exact. The evals (#73) report cost for a given price |

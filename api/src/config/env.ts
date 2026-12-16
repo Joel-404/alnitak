@@ -19,6 +19,12 @@ const envSchema = z.object({
     .optional()
     .transform((value) => value || undefined),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  // Real model calls each user can make per UTC day. Cached answers do not count.
+  AI_DAILY_LIMIT: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'must be a positive integer')
+    .default('10')
+    .transform(Number),
   REGISTER_RATE_LIMIT: z
     .string()
     .regex(/^[1-9]\d*$/, 'must be a positive integer')
@@ -42,4 +48,5 @@ export const env = {
   trustProxy: result.data.TRUST_PROXY,
   anthropicApiKey: result.data.ANTHROPIC_API_KEY,
   anthropicModel: result.data.ANTHROPIC_MODEL,
+  aiDailyLimit: result.data.AI_DAILY_LIMIT,
 };

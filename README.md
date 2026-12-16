@@ -71,8 +71,9 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
 | POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. `422` for a transition that is not allowed, `409` if another request changed the status first |
 | GET | `/applications/:id/events` | Bearer token | The application's status history, oldest first |
-| POST | `/applications/:id/match` | Bearer token | Compare one of the user's CVs (`resumeId`) with the application's job description using Claude: score 0 to 100, verdict, strengths with evidence, gaps, and suggestions. `422` without a job description, `503` if AI is not configured |
+| POST | `/applications/:id/match` | Bearer token | Compare one of the user's CVs (`resumeId`) with the application's job description using Claude: score 0 to 100, verdict, strengths with evidence, gaps, and suggestions. `201` for a new analysis, `200` with `cached: true` for an identical earlier one. `422` without a job description, `429` after the daily limit, `503` if AI is not configured |
 | GET | `/applications/:id/matches` | Bearer token | The application's analyses, newest first |
+| GET | `/ai/usage` | Bearer token | Today's analyses against the daily limit (and when it resets), and the analyses and tokens used this month |
 | POST | `/resumes` | Bearer token | Store a CV as plain text (`title`, `content` up to 30,000 characters) |
 | GET | `/resumes` | Bearer token | The user's CVs, newest first, without the full text (`contentLength` instead) |
 | GET | `/resumes/:id` | Bearer token | One CV with its text |
@@ -183,6 +184,7 @@ Environment variables:
 | `REGISTER_RATE_LIMIT` | Optional, defaults to `5` |
 | `ANTHROPIC_API_KEY` | Optional. Without it the API runs and only the AI endpoints answer `503` |
 | `ANTHROPIC_MODEL` | Optional, defaults to `claude-haiku-5-5` |
+| `AI_DAILY_LIMIT` | Optional, real model calls per user per UTC day, defaults to `10` |
 
 Render sets `PORT` itself. The migrations use the direct connection because they take a PostgreSQL advisory lock, which a transaction-mode pooler does not keep between statements.
 
