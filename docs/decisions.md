@@ -135,3 +135,14 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Migrations run in the start command (`npm run start:production`) | A separate manual step after each deploy | A deploy can never run new code against an old schema. Safe with a single instance; node-pg-migrate's lock protects against two starting at once |
 | `TRUST_PROXY` setting, `0` by default and `1` on Render | Always trusting `X-Forwarded-For` | Behind Render's proxy every request would otherwise share one IP for the rate limits. Trusting the header without a proxy would let a client fake a new IP on every request to dodge them; both cases have tests |
 | Node.js pinned to 26 (`.node-version`, `engines`, `NODE_VERSION`) | Render's default version | The API depends on Node running TypeScript directly; Render's default for new services is 24, and an unbounded range like `>=24` would move to new major versions on its own |
+
+### AI client
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| An `LlmClient` interface with an Anthropic implementation and a fake | Calling the SDK from the services | Services are tested with the fake, without network or cost, and the provider can change without touching them |
+| Structured outputs (`output_config.format` with a zod schema) | Asking for JSON in the prompt and hoping | The model is constrained to the schema. The answer is still validated with the full zod schema, because the schema sent to the model drops limits like `min` and `max` |
+| `messages.create()` and parsing by hand | `messages.parse()` | `parse()` fails on any non-JSON text, so a refusal looked like broken output. Checking `stop_reason` first tells a refusal (`502`, logged as refused) from an answer cut off by `max_tokens` |
+| Provider errors mapped to a few kinds (`not_configured`, `unavailable`, `timeout`, `rate_limited`, `refused`, `invalid_output`) and then to `503` or `502` | Passing the provider's error through | The client learns what it can act on (try again later, or the answer was unusable); provider details stay in the logs |
+| The Anthropic client tested through the real SDK with a fake `fetch` | Mocking the SDK | The tests exercise the real request body, error classes and timeout handling, with no network |
+| AI is optional: no `ANTHROPIC_API_KEY` means `null` client and `503` on AI endpoints; `/health` reports it | Failing at startup without a key | The API, CI and local development work without a paid key |

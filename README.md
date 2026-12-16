@@ -60,7 +60,7 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| GET | `/health` | No | API and database status; `503` when the database is unreachable |
+| GET | `/health` | No | API and database status, and whether AI is configured; `503` when the database is unreachable |
 | POST | `/auth/register` | No | Create an account. `409` if the email is already registered. `429` after 5 attempts in an hour from the same IP |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
 | GET | `/auth/me` | Bearer token | The authenticated user |
@@ -179,6 +179,8 @@ Environment variables:
 | `JWT_SECRET` | A new random value used only in production |
 | `TRUST_PROXY` | `1` (Render puts one proxy in front of the service) |
 | `REGISTER_RATE_LIMIT` | Optional, defaults to `5` |
+| `ANTHROPIC_API_KEY` | Optional. Without it the API runs and only the AI endpoints answer `503` |
+| `ANTHROPIC_MODEL` | Optional, defaults to `claude-haiku-5-5` |
 
 Render sets `PORT` itself. The migrations use the direct connection because they take a PostgreSQL advisory lock, which a transaction-mode pooler does not keep between statements.
 
