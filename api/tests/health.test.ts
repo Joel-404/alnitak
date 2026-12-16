@@ -12,6 +12,13 @@ describe('GET /health', () => {
     assert.equal(res.body.status, 'ok');
     assert.equal(res.body.database, 'ok');
   });
+
+  it('reports AI as not configured when there is no API key, without failing the check', async () => {
+    const res = await request(app).get('/health');
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ai, 'not_configured');
+  });
 });
 
 describe('unknown routes', () => {

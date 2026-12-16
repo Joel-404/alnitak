@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from '../config/env.ts';
 import { pool } from '../db/pool.ts';
 
 const router = Router();
@@ -18,6 +19,7 @@ router.get('/', async (req, res) => {
   res.status(healthy ? 200 : 503).json({
     status: healthy ? 'ok' : 'degraded',
     database,
+    ai: env.anthropicApiKey ? 'configured' : 'not_configured',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });

@@ -12,6 +12,13 @@ const envSchema = z.object({
     .regex(/^\d+$/, 'must be a non-negative integer')
     .default('0')
     .transform(Number),
+  // Without a key the API still runs; only the AI endpoints answer 503.
+  // An empty value (ANTHROPIC_API_KEY=) counts as not set.
+  ANTHROPIC_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   REGISTER_RATE_LIMIT: z
     .string()
     .regex(/^[1-9]\d*$/, 'must be a positive integer')
@@ -33,4 +40,6 @@ export const env = {
   jwtSecret: result.data.JWT_SECRET,
   registerRateLimit: result.data.REGISTER_RATE_LIMIT,
   trustProxy: result.data.TRUST_PROXY,
+  anthropicApiKey: result.data.ANTHROPIC_API_KEY,
+  anthropicModel: result.data.ANTHROPIC_MODEL,
 };
