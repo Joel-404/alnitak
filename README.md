@@ -6,7 +6,7 @@ Named after the star in Orion's Belt, one of the first references used to naviga
 
 ## Status
 
-In development. Phase 3 (job applications with status history) complete.
+In development. Phase 4 in progress: CV-to-offer matching with Claude, cost control and evals are done; the first deploy and a demo mode are next.
 
 ## Tech stack
 
@@ -16,7 +16,7 @@ In development. Phase 3 (job applications with status history) complete.
 - **Validation:** zod for request bodies and environment variables
 - **Tests:** `node:test` and supertest against a dedicated test database
 - **Background worker:** TypeScript (planned)
-- **AI:** Claude API (planned)
+- **AI:** Claude API with structured outputs, a provider interface with a fake for tests, per-user cache and daily quota, evals
 - **Frontend:** HTML, CSS, TypeScript (planned)
 
 ## Architecture
@@ -212,6 +212,8 @@ Real problems found while building the project and how they were solved.
 - **The wrong Node.js runtime.** `npm run dev` looked for `C:\Windows\src\server.js`: WSL was using the Windows Node.js inherited through the `PATH`. Installing Node.js inside Linux with nvm fixed it.
 - **Two simultaneous status changes could both succeed.** The service reads the current status, checks the transition and then updates. Two requests arriving together read the same status, both pass the check and both write an event, leaving a history that contradicts itself. The update now only applies `WHERE status = <the status that was read>`, in the same transaction as the event, so the second request matches no row and gets `409`. A repository test runs two changes on the same row at once and checks that only one event is written.
 - **A concurrency test that could not fail.** The first endpoint test for simultaneous changes still passed with the protection removed, because the requests ran one after another. The guarantee is now checked at the repository level, where two updates really overlap. The endpoint test also had a flaky assertion: with targets like `interview` and `offer`, two requests can both succeed legitimately one after the other, so it now sends only final statuses.
+- **A refusal looked like broken output.** The first AI client used the SDK's `messages.parse()`, which throws on any text that is not JSON. When the model declined to answer, the app reported "invalid output" instead of a refusal. Switching to `messages.create()` and checking `stop_reason` before parsing separates a refusal from an answer cut off by `max_tokens`. A test drives the real SDK with a fake `fetch` that returns each case.
+- **A test configuration that was ignored.** The trust proxy tests set `process.env` at the top of the file and then imported the app, but the settings had no effect. Static `import` statements run before any code in the module, so the config had already been read. The tests now set the variables first and import the config and the app dynamically with `await import()`.
 - **Windows line endings.** Files edited in Windows mode were committed with CRLF. A `.gitattributes` rule plus `git add --renormalize` normalized the whole repository to LF and prevents it from happening again.
 
 See [docs/decisions.md](docs/decisions.md) for the technical decisions behind the project.
