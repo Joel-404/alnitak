@@ -161,6 +161,17 @@ npm run typecheck
 npm run format:check
 ```
 
+### AI evals
+
+`api/evals/` holds CV and job offer pairs with what a good analysis must do: a score range, gaps it must mention, skills it must not claim as strengths, and the language of the answer. The cases cover a strong match, a wrong stack, a missing must-have skill, a senior role for a student, a CV with an injected instruction, and Spanish and English texts.
+
+```bash
+npm run eval                  # all cases against the real model (needs ANTHROPIC_API_KEY, costs money)
+npm run eval -- prompt-injection   # one case
+```
+
+Set `EVAL_INPUT_PRICE` and `EVAL_OUTPUT_PRICE` (USD per million tokens) to print the cost of a run. CI does not call the model: it tests the cases and the harness with a fake client.
+
 ## Deployment
 
 The API runs on [Render](https://render.com) (web service) with a [Neon](https://neon.com) PostgreSQL database, both on free plans.
