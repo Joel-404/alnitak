@@ -168,3 +168,13 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Daily quota of real model calls per user (`AI_DAILY_LIMIT`, default 10), reset at 00:00 UTC, `429` with the limit and the reset time | No limit, or a limit on every request | Spend per user is bounded. Cached answers do not count, so the limit only blocks new spending |
 | The quota check is not locked, so two simultaneous requests can go one over | A row lock or advisory lock per user | The limit exists to bound cost; one extra cheap call is not worth serializing every analysis |
 | `GET /ai/usage` reports tokens, not money | An estimated cost in dollars | Prices change and differ by model; tokens are exact. The evals (#73) report cost for a given price |
+
+### Evals
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| A small set of hand-written cases with checkable expectations (score range, required gaps, forbidden strengths, must-have rules, language) | Reading a few answers by eye | A prompt change can be measured against the same cases before it ships, and a regression shows up as a failing case with the reason |
+| Expectations are ranges and keywords, not exact answers | Comparing against a reference answer | The model words things differently each run; what matters is whether the judgment is right |
+| Cases for the known failure modes: prompt injection, fabricated strengths, optional skills treated as required, seniority, answer language | Only happy paths | These are the mistakes that would make the feature untrustworthy for a candidate |
+| `npm run eval` calls the real model and is not part of CI; CI tests the cases and the harness with the fake client | Running the evals in CI | Every CI run would cost money and could fail because of provider latency. The harness still cannot break silently |
+| Prices passed as `EVAL_INPUT_PRICE` and `EVAL_OUTPUT_PRICE` | Prices hardcoded in the code | Prices change and differ by model |
