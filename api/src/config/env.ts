@@ -6,6 +6,12 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
   // Accounts that can be created from one IP per hour. Tests raise it because they register many users.
+  // Proxies between the client and the API (1 on Render). 0 trusts none, so X-Forwarded-For is ignored.
+  TRUST_PROXY: z
+    .string()
+    .regex(/^\d+$/, 'must be a non-negative integer')
+    .default('0')
+    .transform(Number),
   REGISTER_RATE_LIMIT: z
     .string()
     .regex(/^[1-9]\d*$/, 'must be a positive integer')
@@ -26,4 +32,5 @@ export const env = {
   databaseUrl: result.data.DATABASE_URL,
   jwtSecret: result.data.JWT_SECRET,
   registerRateLimit: result.data.REGISTER_RATE_LIMIT,
+  trustProxy: result.data.TRUST_PROXY,
 };

@@ -22,6 +22,11 @@ const applicationsService = createApplicationsService(applicationsRepository);
 
 const app = express();
 
+// Behind a proxy (Render), req.ip is the proxy's address unless Express trusts it to report
+// the client's IP in X-Forwarded-For. The rate limits key on req.ip, so this must be right.
+app.set('trust proxy', env.trustProxy);
+app.disable('x-powered-by');
+
 app.use(express.json());
 
 app.use('/health', healthRoutes);

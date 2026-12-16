@@ -123,3 +123,15 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Concurrency tested at the repository level, plus an endpoint test with 8 simultaneous requests | Only an endpoint test | Removing the compare-and-set condition did not make the endpoint test fail: the requests happened to run one after another. The repository test runs two updates on the same row at once and does fail |
 | Concurrent endpoint test sends only final statuses (`rejected`, `withdrawn`) | Any mix of statuses | With non-final targets two requests can both succeed legitimately (`applied -> interview`, then `interview -> offer`), so "exactly one succeeds" would be a flaky assertion |
 
+
+## Phase 4: AI and deployment
+
+### Deployment
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Render (free web service) for the API and Neon (free plan) for PostgreSQL | Render's own free PostgreSQL | Render's free database expires after 30 days; Neon's free plan has no time limit, so the public demo does not lose its data |
+| Deploy before building the AI features | Deploy at the end | Every later feature is visible at a public URL from day one, and production problems (proxy, SSL, migrations) show up while the app is still small |
+| Migrations run in the start command (`npm run start:production`) | A separate manual step after each deploy | A deploy can never run new code against an old schema. Safe with a single instance; node-pg-migrate's lock protects against two starting at once |
+| `TRUST_PROXY` setting, `0` by default and `1` on Render | Always trusting `X-Forwarded-For` | Behind Render's proxy every request would otherwise share one IP for the rate limits. Trusting the header without a proxy would let a client fake a new IP on every request to dodge them; both cases have tests |
+| Node.js pinned to 26 (`.node-version`, `engines`, `NODE_VERSION`) | Render's default version | The API depends on Node running TypeScript directly; Render's default for new services is 24, and an unbounded range like `>=24` would move to new major versions on its own |
