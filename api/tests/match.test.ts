@@ -155,6 +155,11 @@ describe('GET /applications/:id/matches', () => {
     const app = createApp({ llm: fake.client });
     const { auth, applicationId, resumeId } = await setup(app);
     await analyze(app, auth, applicationId, resumeId);
+    // A changed CV is a new question, so it is analyzed again instead of served from the cache.
+    await request(app)
+      .patch(`/resumes/${resumeId}`)
+      .set(auth)
+      .send({ content: `${cvText} Docker.` });
     await analyze(app, auth, applicationId, resumeId);
 
     await request(app).delete(`/resumes/${resumeId}`).set(auth);

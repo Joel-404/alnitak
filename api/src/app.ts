@@ -11,6 +11,7 @@ import { createMatchAnalysesRepository } from './repositories/match-analyses.rep
 import { createResumesRepository } from './repositories/resumes.repository.ts';
 import { createUsersRepository } from './repositories/users.repository.ts';
 import { createApplicationStatusRouter } from './routes/application-status.routes.ts';
+import { createAiRouter } from './routes/ai.routes.ts';
 import { createApplicationsRouter } from './routes/applications.routes.ts';
 import { createAuthRouter } from './routes/auth.routes.ts';
 import healthRoutes from './routes/health.routes.ts';
@@ -25,9 +26,13 @@ import { createResumesService } from './services/resumes.service.ts';
 type AppOptions = {
   // Tests pass a fake client, or null to check the "not configured" path.
   llm?: LlmClient | null;
+  aiDailyLimit?: number;
 };
 
-export const createApp = ({ llm = createLlmClient(env) }: AppOptions = {}) => {
+export const createApp = ({
+  llm = createLlmClient(env),
+  aiDailyLimit = env.aiDailyLimit,
+}: AppOptions = {}) => {
   const usersRepository = createUsersRepository(pool);
   const authService = createAuthService(usersRepository);
   const applicationsRepository = createApplicationsRepository(pool);
@@ -40,6 +45,7 @@ export const createApp = ({ llm = createLlmClient(env) }: AppOptions = {}) => {
     resumes: resumesRepository,
     analyses: createMatchAnalysesRepository(pool),
     llm,
+    dailyLimit: aiDailyLimit,
   });
 
   const app = express();
@@ -62,6 +68,7 @@ export const createApp = ({ llm = createLlmClient(env) }: AppOptions = {}) => {
   app.use('/applications', createApplicationStatusRouter(applicationStatusService));
   app.use('/applications', createMatchRouter(matchService));
   app.use('/resumes', createResumesRouter(resumesService));
+  app.use('/ai', createAiRouter(matchService));
 
   app.use(notFound);
   app.use(errorHandler);

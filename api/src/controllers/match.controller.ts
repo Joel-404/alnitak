@@ -12,8 +12,13 @@ const currentUserId = (req: Request) => {
 
 export const createMatchController = (service: MatchService) => {
   const analyze: RequestHandler<{ id: string }> = async (req, res) => {
-    const analysis = await service.analyze(currentUserId(req), req.params.id, req.body.resumeId);
-    res.status(201).json({ analysis });
+    const { analysis, cached } = await service.analyze(
+      currentUserId(req),
+      req.params.id,
+      req.body.resumeId,
+    );
+    // 201 only when a new analysis was created; a cached one already existed.
+    res.status(cached ? 200 : 201).json({ analysis, cached });
   };
 
   const list: RequestHandler<{ id: string }> = async (req, res) => {
@@ -21,5 +26,9 @@ export const createMatchController = (service: MatchService) => {
     res.status(200).json({ items });
   };
 
-  return { analyze, list };
+  const usage: RequestHandler = async (req, res) => {
+    res.status(200).json(await service.usage(currentUserId(req)));
+  };
+
+  return { analyze, list, usage };
 };
