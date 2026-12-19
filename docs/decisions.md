@@ -136,6 +136,16 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | `TRUST_PROXY` setting, `0` by default and `1` on Render | Always trusting `X-Forwarded-For` | Behind Render's proxy every request would otherwise share one IP for the rate limits. Trusting the header without a proxy would let a client fake a new IP on every request to dodge them; both cases have tests |
 | Node.js pinned to 26 (`.node-version`, `engines`, `NODE_VERSION`) | Render's default version | The API depends on Node running TypeScript directly; Render's default for new services is 24, and an unbounded range like `>=24` would move to new major versions on its own |
 
+### CVs
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| CVs stored as plain text | Uploading and parsing PDFs | Text is what the model needs. PDF parsing can be added later without changing the matching code |
+| Content capped at 30,000 characters, in zod and again with a `CHECK` | No limit, or a limit only in the API | A CV becomes part of a prompt, so its size is also a cost limit. The database enforces it even if a future code path skips validation |
+| `GET /resumes` returns `contentLength` instead of the text | Returning every CV in full | Listing several CVs stays light; the text is one request away at `GET /resumes/:id` |
+| `404` for another user's CV, also when it is sent as `resumeId` to the match endpoint | `403` | Same rule as applications: the API does not reveal which ids exist |
+| Deleting a CV keeps its analyses (`resume_id` becomes null) | Deleting the analyses with the CV | The analysis belongs to the application and stays readable without the CV |
+
 ### AI client
 
 | Decision | Alternative | Why |

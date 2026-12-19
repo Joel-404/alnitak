@@ -46,15 +46,16 @@ flowchart LR
     worker -- reminders, reports --> mail
 ```
 
-The API handles authentication, applications and AI analysis. The worker runs scheduled jobs (reminders and weekly reports) and shares the same database, so it needs no API of its own. Currently implemented: REST API with authentication, and PostgreSQL.
+The API handles authentication, applications and AI analysis. The worker runs scheduled jobs (reminders and weekly reports) and shares the same database, so it needs no API of its own. Currently implemented: the REST API (authentication, applications, CVs and AI analysis) and PostgreSQL.
 
 Inside the API, each request flows through layers with one responsibility each:
 
 ```
 routes → controllers → services → repositories → PostgreSQL
+                       └──→ LlmClient → Claude API
 ```
 
-Only repositories contain SQL, so business rules can be tested with in-memory fakes.
+Only repositories contain SQL and only `src/ai/` talks to the model provider, so business rules can be tested with in-memory fakes.
 
 ## API
 
@@ -80,7 +81,7 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 | PATCH | `/resumes/:id` | Bearer token | Change the title or the text |
 | DELETE | `/resumes/:id` | Bearer token | Delete a CV. `204` |
 
-Another user's application always returns `404`, so the API does not reveal which ids exist. A malformed id (`abc`, `0`, more than 18 digits) returns `400`.
+Another user's application or CV always returns `404`, so the API does not reveal which ids exist. A malformed id (`abc`, `0`, more than 18 digits) returns `400`.
 
 Allowed status transitions (`rejected` and `withdrawn` are final):
 
@@ -105,11 +106,13 @@ alnitak/
 │   │   ├── controllers/   HTTP in, JSON out
 │   │   ├── services/      Business rules
 │   │   ├── repositories/  The only layer with SQL
+│   │   ├── ai/            LLM client interface, Anthropic and fake clients, prompts
 │   │   ├── schemas/       zod request schemas
 │   │   ├── middlewares/   Auth, validation, rate limiting, errors
 │   │   ├── utils/         Errors and JWT helpers
 │   │   ├── types/         Type extensions (Express request)
 │   │   └── db/            Connection pool and migrations
+│   ├── evals/             Evals for the match analysis (real model, run by hand)
 │   └── tests/             Integration and unit tests
 ├── worker/                Scheduled jobs (planned)
 ├── frontend/              Web client (planned)
@@ -144,6 +147,8 @@ npm run dev
 ```
 
 `REGISTER_RATE_LIMIT` sets how many accounts one IP can create per hour (default 5). `.env.test` sets it to 1000 because the tests register hundreds of users.
+
+`ANTHROPIC_API_KEY` is optional: leave it empty and everything except `POST /applications/:id/match` works, which answers `503`. `ANTHROPIC_MODEL` and `AI_DAILY_LIMIT` have defaults. The tests never call the real model.
 
 Generate a `JWT_SECRET` (use a different one in each file):
 
