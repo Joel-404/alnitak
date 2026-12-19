@@ -52,7 +52,7 @@ Inside the API, each request flows through layers with one responsibility each:
 
 ```
 routes → controllers → services → repositories → PostgreSQL
-                             └────→ LlmClient → Claude API
+                       └──→ LlmClient → Claude API
 ```
 
 Only repositories contain SQL and only `src/ai/` talks to the model provider, so business rules can be tested with in-memory fakes.
