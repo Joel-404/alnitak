@@ -33,6 +33,10 @@ const createFakeUsersRepository = () => {
       const row = saved.find((user) => user.id === id);
       return row ? toUser(row) : null;
     },
+
+    async findDemo() {
+      return null;
+    },
   };
 
   return { repository, saved };

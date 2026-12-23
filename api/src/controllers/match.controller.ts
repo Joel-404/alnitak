@@ -12,11 +12,9 @@ const currentUserId = (req: Request) => {
 
 export const createMatchController = (service: MatchService) => {
   const analyze: RequestHandler<{ id: string }> = async (req, res) => {
-    const { analysis, cached } = await service.analyze(
-      currentUserId(req),
-      req.params.id,
-      req.body.resumeId,
-    );
+    // The demo account never reaches the model, so visitors cannot spend money.
+    const answer = req.isDemo ? service.findStored : service.analyze;
+    const { analysis, cached } = await answer(currentUserId(req), req.params.id, req.body.resumeId);
     // 201 only when a new analysis was created; a cached one already existed.
     res.status(cached ? 200 : 201).json({ analysis, cached });
   };

@@ -20,6 +20,9 @@ const fakeAuth: AuthService = {
     }
     return { token: 'token', tokenType: 'Bearer', expiresIn: 3600, user };
   },
+  async demo() {
+    return { token: 'demo-token', tokenType: 'Bearer', expiresIn: 3600, user };
+  },
   async getCurrentUser() {
     return user;
   },

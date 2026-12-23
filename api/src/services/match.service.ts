@@ -29,6 +29,8 @@ export type UsageReport = {
 
 export type MatchService = {
   analyze(userId: string, applicationId: string, resumeId: string): Promise<MatchOutcome>;
+  // Like analyze, but only from what is already stored. Used by the demo account.
+  findStored(userId: string, applicationId: string, resumeId: string): Promise<MatchOutcome>;
   list(userId: string, applicationId: string): Promise<MatchAnalysis[]>;
   usage(userId: string): Promise<UsageReport>;
 };
@@ -134,6 +136,28 @@ export const createMatchService = ({
     });
 
     return { analysis, cached: false };
+  },
+
+  async findStored(userId, applicationId, resumeId) {
+    if (!(await applications.findById(userId, applicationId))) {
+      throw new HttpError(404, 'Application not found');
+    }
+
+    if (!(await resumes.findById(userId, resumeId))) {
+      throw new HttpError(404, 'Resume not found');
+    }
+
+    const stored = await analyses.listForApplication(applicationId);
+    const analysis = stored.find((item) => item.resumeId === resumeId);
+
+    if (!analysis) {
+      throw new HttpError(
+        403,
+        'The demo account only shows stored analyses. Create an account to run a new one',
+      );
+    }
+
+    return { analysis, cached: true };
   },
 
   async list(userId, applicationId) {

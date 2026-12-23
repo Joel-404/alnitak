@@ -63,6 +63,7 @@ export const createApp = ({
       name: 'Alnitak API',
       description: 'Job application tracker with AI-powered CV-to-offer matching',
       health: '/health',
+      demo: 'POST /auth/demo returns a read-only token, no account needed',
       source: 'https://github.com/Joel-404/alnitak',
     });
   });

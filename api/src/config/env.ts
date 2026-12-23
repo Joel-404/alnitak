@@ -5,7 +5,6 @@ const envSchema = z.object({
   PORT: z.string().regex(/^\d+$/, 'must be a non-negative integer').transform(Number),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
-  // Accounts that can be created from one IP per hour. Tests raise it because they register many users.
   // Proxies between the client and the API (1 on Render). 0 trusts none, so X-Forwarded-For is ignored.
   TRUST_PROXY: z
     .string()
@@ -25,6 +24,7 @@ const envSchema = z.object({
     .regex(/^[1-9]\d*$/, 'must be a positive integer')
     .default('10')
     .transform(Number),
+  // Accounts that can be created from one IP per hour. Tests raise it because they register many users.
   REGISTER_RATE_LIMIT: z
     .string()
     .regex(/^[1-9]\d*$/, 'must be a positive integer')
