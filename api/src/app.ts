@@ -57,6 +57,15 @@ export const createApp = ({
 
   app.use(express.json());
 
+  // The bare URL is what people open first: point them somewhere useful instead of a 404.
+  app.get('/', (req, res) => {
+    res.status(200).json({
+      name: 'Alnitak API',
+      description: 'Job application tracker with AI-powered CV-to-offer matching',
+      health: '/health',
+      source: 'https://github.com/Joel-404/alnitak',
+    });
+  });
   app.use('/health', healthRoutes);
   app.use(
     '/auth',

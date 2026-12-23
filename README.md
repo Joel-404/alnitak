@@ -4,6 +4,8 @@ Job application tracker with AI-powered CV-to-offer matching.
 
 Named after the star in Orion's Belt, one of the first references used to navigate the night sky.
 
+**Live API:** https://alnitak.onrender.com ([`/health`](https://alnitak.onrender.com/health)). It runs on a free plan, so the first request after a pause takes about a minute.
+
 ## Status
 
 In development. Phase 4 in progress: CV-to-offer matching with Claude, cost control and evals are done; the first deploy and a demo mode are next.
@@ -60,6 +62,7 @@ Only repositories contain SQL, so business rules can be tested with in-memory fa
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
+| GET | `/` | No | API name, description and where to look next (`/health`, source code) |
 | GET | `/health` | No | API and database status, and whether AI is configured; `503` when the database is unreachable |
 | POST | `/auth/register` | No | Create an account. `409` if the email is already registered. `429` after 5 attempts in an hour from the same IP |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
