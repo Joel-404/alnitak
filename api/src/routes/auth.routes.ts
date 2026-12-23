@@ -23,6 +23,7 @@ export const createAuthRouter = (
 
   router.post('/register', registerLimiter, validateBody(registerSchema), controller.register);
   router.post('/login', loginLimiter, validateBody(loginSchema), controller.login);
+  router.post('/demo', controller.demo);
   router.get('/me', requireAuth, controller.me);
 
   return router;

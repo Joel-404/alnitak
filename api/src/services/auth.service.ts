@@ -14,6 +14,7 @@ export type LoginResult = {
 export type AuthService = {
   register(input: RegisterInput): Promise<User>;
   login(input: LoginInput): Promise<LoginResult>;
+  demo(): Promise<LoginResult>;
   getCurrentUser(userId: string): Promise<User>;
 };
 
@@ -52,6 +53,21 @@ export const createAuthService = (users: UsersRepository): AuthService => ({
       tokenType: 'Bearer',
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       user: credentials.user,
+    };
+  },
+
+  async demo() {
+    const user = await users.findDemo();
+
+    if (!user) {
+      throw new HttpError(503, 'The demo is not available right now');
+    }
+
+    return {
+      token: createAccessToken(user.id, { demo: true }),
+      tokenType: 'Bearer',
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      user,
     };
   },
 

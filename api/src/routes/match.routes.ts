@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { createMatchController } from '../controllers/match.controller.ts';
-import { requireAuth } from '../middlewares/require-auth.ts';
+import { requireAuth, requireAuthDemoAware } from '../middlewares/require-auth.ts';
 import { validateBody, validateParams } from '../middlewares/validate.ts';
 import { applicationIdParamSchema } from '../schemas/applications.schemas.ts';
 import type { MatchService } from '../services/match.service.ts';
@@ -17,7 +17,7 @@ export const createMatchRouter = (service: MatchService) => {
 
   router.post(
     '/:id/match',
-    requireAuth,
+    requireAuthDemoAware,
     validId,
     validateBody(matchRequestSchema),
     controller.analyze,

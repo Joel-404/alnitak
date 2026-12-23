@@ -13,6 +13,10 @@ export const createAuthController = (auth: AuthService) => {
     res.status(200).json(result);
   };
 
+  const demo: RequestHandler = async (req, res) => {
+    res.status(200).json(await auth.demo());
+  };
+
   const me: RequestHandler = async (req, res) => {
     if (!req.userId) {
       throw new HttpError(401, 'Missing or malformed Authorization header');
@@ -22,5 +26,5 @@ export const createAuthController = (auth: AuthService) => {
     res.status(200).json({ user });
   };
 
-  return { register, login, me };
+  return { register, login, demo, me };
 };

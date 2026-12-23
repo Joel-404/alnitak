@@ -16,6 +16,7 @@ erDiagram
         text email UK "unique, case-insensitive"
         text password_hash
         text name
+        boolean is_demo "true only for the demo account"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -74,6 +75,7 @@ erDiagram
 | Table | Name | Purpose |
 | --- | --- | --- |
 | users | `users_email_lower_idx` | Unique index on `lower(email)`: prevents duplicate accounts that differ only in letter case |
+| users | `users_single_demo_idx` | Partial unique index on `is_demo` where it is true: at most one demo account |
 | applications | `user_id` foreign key | `ON DELETE CASCADE`: deleting a user removes their applications |
 | applications | `status` check | Allowed values: `saved`, `applied`, `technical_test`, `interview`, `offer`, `rejected`, `withdrawn` |
 | applications | `work_mode` check | Allowed values: `remote`, `hybrid`, `onsite` |
@@ -100,7 +102,7 @@ erDiagram
 
 ## Match analyses
 
-- Every row is one real model call whose answer was usable. A cached answer returns the existing row and inserts nothing, and a failed call stores nothing, so the daily quota is a count of rows. It does not include calls that failed, even when the provider charged for them (a refusal, or an answer cut off by `max_tokens`).
+- Every row is one real model call whose answer was usable, except the demo account's samples (`model` is `handwritten-sample`, zero tokens). A cached answer returns the existing row and inserts nothing, and a failed call stores nothing, so the daily quota is a count of rows. It does not include calls that failed, even when the provider charged for them (a refusal, or an answer cut off by `max_tokens`).
 - The cache looks up `user_id`, `application_id` and `input_hash` together, and returns the newest match. The hash covers the company, position, job description, CV text, model and prompt version, so changing any of them is a new analysis. `input_hash` has no index of its own: an application has few analyses, and `match_analyses_application_id_created_at_idx` already narrows the search to them.
 - `score` is stored twice: inside `result`, which is what the API returns, and in its own column, where the database can check its range.
 

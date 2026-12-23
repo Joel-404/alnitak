@@ -188,3 +188,15 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Cases for the known failure modes: prompt injection, fabricated strengths, optional skills treated as required, seniority, answer language | Only happy paths | These are the mistakes that would make the feature untrustworthy for a candidate |
 | `npm run eval` calls the real model and is not part of CI; CI tests the cases and the harness with the fake client | Running the evals in CI | Every CI run would cost money and could fail because of provider latency. The harness still cannot break silently |
 | Prices passed as `EVAL_INPUT_PRICE` and `EVAL_OUTPUT_PRICE` | Prices hardcoded in the code | Prices change and differ by model |
+
+### Demo mode
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Read-only enforced in `requireAuth`, by HTTP method | A check in each write route | Every protected route already uses it, so a new write route is closed to the demo by default instead of depending on someone remembering |
+| The demo flag is a signed claim in the token | Looking the user up on every request | No extra query, and a client cannot remove it without breaking the signature |
+| A match in the demo returns the stored analysis for that application and CV, and never reaches the model | A small quota for the demo account | The account is public and shared: any quota could be drained by one visitor, and real calls cost money. It also works with no API key |
+| Sample analyses written by hand and labeled `handwritten-sample`, with zero tokens | Presenting them as model output | A reviewer should not mistake them for what Claude answered |
+| The demo is rebuilt on every start, in one transaction, keeping the user row | Seeding once | Dates stay recent and changes to the data ship with a deploy. Tokens already issued stay valid, and a failed seed leaves the previous data |
+| A failed seed does not stop the API from starting | `migrate && seed && start` | The demo is an extra; real users should not lose the service because of it. A failed migration still stops the start |
+| The demo user has an address that fails email validation and a random password that is never stored | A normal account with a known password | Nobody can register that address first, or log in and get a token without the read-only claim |

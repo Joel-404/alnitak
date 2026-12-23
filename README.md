@@ -6,9 +6,24 @@ Named after the star in Orion's Belt, one of the first references used to naviga
 
 **Live API:** https://alnitak.onrender.com ([`/health`](https://alnitak.onrender.com/health)). It runs on a free plan, so the first request after a pause takes about a minute.
 
+## Try it
+
+No account needed. The demo account has four applications with their history, a CV and three stored analyses, and it is read-only.
+
+```bash
+API=https://alnitak.onrender.com
+TOKEN=$(curl -s -X POST $API/auth/demo | sed 's/.*"token":"\([^"]*\)".*/\1/')
+
+curl -s $API/applications -H "Authorization: Bearer $TOKEN"
+curl -s $API/applications/<id>/events -H "Authorization: Bearer $TOKEN"
+curl -s $API/applications/<id>/matches -H "Authorization: Bearer $TOKEN"
+```
+
+The demo analyses are samples written by hand (`"model": "handwritten-sample"`), not output from Claude.
+
 ## Status
 
-In development. Phase 4 in progress: CV-to-offer matching with Claude, cost control and evals are done; the first deploy and a demo mode are next.
+In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. Next: the web client and the background worker.
 
 ## Tech stack
 
@@ -67,6 +82,7 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | GET | `/health` | No | API and database status, and whether AI is configured; `503` when the database is unreachable |
 | POST | `/auth/register` | No | Create an account. `409` if the email is already registered. `429` after 5 attempts in an hour from the same IP |
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
+| POST | `/auth/demo` | No | Returns a token for the read-only demo account, valid for 1 hour |
 | GET | `/auth/me` | Bearer token | The authenticated user |
 | POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
 | GET | `/applications` | Bearer token | The user's applications, newest first, with `total`. Query: `status`, `limit` (default 20, max 100), `offset` |
@@ -85,6 +101,8 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | DELETE | `/resumes/:id` | Bearer token | Delete a CV. `204` |
 
 Another user's application or CV always returns `404`, so the API does not reveal which ids exist. A malformed id (`abc`, `0`, more than 18 digits) returns `400`.
+
+With a demo token every write returns `403`. The one exception is `POST /applications/:id/match`, which answers with the stored analysis and never calls the model; without a stored one it returns `403`.
 
 Allowed status transitions (`rejected` and `withdrawn` are final):
 
@@ -110,6 +128,7 @@ alnitak/
 │   │   ├── services/      Business rules
 │   │   ├── repositories/  The only layer with SQL
 │   │   ├── ai/            LLM client interface, Anthropic and fake clients, prompts
+│   │   ├── demo/          Demo account data and seed
 │   │   ├── schemas/       zod request schemas
 │   │   ├── middlewares/   Auth, validation, rate limiting, errors
 │   │   ├── utils/         Errors and JWT helpers
@@ -153,6 +172,8 @@ npm run dev
 
 `ANTHROPIC_API_KEY` is optional: leave it empty and everything except `POST /applications/:id/match` works, which answers `503`. `ANTHROPIC_MODEL` and `AI_DAILY_LIMIT` have defaults. The tests never call the real model.
 
+`npm run seed:demo` creates the demo account locally.
+
 Generate a `JWT_SECRET` (use a different one in each file):
 
 ```bash
@@ -188,7 +209,7 @@ The API runs on [Render](https://render.com) (web service) with a [Neon](https:/
 | --- | --- |
 | Root directory | `api` |
 | Build command | `npm ci` |
-| Start command | `npm run start:production` (applies pending migrations, then starts the server) |
+| Start command | `npm run start:production` (applies pending migrations, refreshes the demo account, then starts the server) |
 | Health check path | `/health` |
 
 Environment variables:
