@@ -90,13 +90,19 @@ erDiagram
 | match_analyses | `user_id` column | Copied from the application when the row is created, so the daily quota and the cache filter by user without a join |
 | match_analyses | `score` and token checks | `score` between 0 and 100, token counts not negative |
 | match_analyses | `match_analyses_application_id_created_at_idx` | Lists an application's analyses newest first |
-| match_analyses | `match_analyses_user_id_created_at_idx` | Counts a user's analyses for the day (quota, #72) |
+| match_analyses | `match_analyses_user_id_created_at_idx` | Counts a user's analyses and tokens since the start of the UTC day (quota) or month (`GET /ai/usage`) |
 
 ## Status history
 
 - Creating an application inserts the row and its first event (`from_status` null) in one transaction.
 - A status change updates `applications.status` only while it still holds the status the service checked (`WHERE status = ...`), and inserts the event in the same transaction. If another request changed the status first, nothing is written.
 - The history is read joining `application_events` with `applications` filtered by `user_id`, ordered by `changed_at` and then `id`, using `application_events_application_id_changed_at_idx`.
+
+## Match analyses
+
+- Every row is one real model call whose answer was usable. A cached answer returns the existing row and inserts nothing, and a failed call stores nothing, so the daily quota is a count of rows. It does not include calls that failed, even when the provider charged for them (a refusal, or an answer cut off by `max_tokens`).
+- The cache looks up `user_id`, `application_id` and `input_hash` together, and returns the newest match. The hash covers the company, position, job description, CV text, model and prompt version, so changing any of them is a new analysis. `input_hash` has no index of its own: an application has few analyses, and `match_analyses_application_id_created_at_idx` already narrows the search to them.
+- `score` is stored twice: inside `result`, which is what the API returns, and in its own column, where the database can check its range.
 
 ## Running migrations
 
