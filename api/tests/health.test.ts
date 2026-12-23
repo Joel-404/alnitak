@@ -28,4 +28,12 @@ describe('unknown routes', () => {
     assert.equal(res.status, 404);
     assert.equal(res.body.error.message, 'Route GET /does-not-exist not found');
   });
+
+  it('answers the root URL with the API name and where to look next', async () => {
+    const res = await request(app).get('/');
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.name, 'Alnitak API');
+    assert.equal(res.body.health, '/health');
+  });
 });
