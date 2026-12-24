@@ -141,6 +141,8 @@ alnitak/
 │   ├── src/
 │   │   ├── pages/         One component per screen
 │   │   ├── components/    Pieces shared by the screens
+│   │   ├── api/           API client and response types
+│   │   ├── session/       Signed-in user, demo flag and protected routes
 │   │   ├── app.tsx        Routes
 │   │   └── index.css      Tailwind and the theme colors
 │   └── tests/             Component tests
@@ -196,6 +198,8 @@ npm install
 npm run dev     # http://localhost:5173
 ```
 
+In development Vite forwards `/api` to `http://localhost:3000`, so start the API too. To use another one, such as the deployed API, change the target: `API_TARGET=https://alnitak.onrender.com npm run dev`. For a production build, `VITE_API_URL` is the public URL of the API.
+
 ### Checks
 
 Both `api/` and `frontend/` have the same commands:
@@ -238,6 +242,7 @@ Environment variables:
 | `JWT_SECRET` | A new random value used only in production |
 | `TRUST_PROXY` | `1` (Render puts one proxy in front of the service) |
 | `REGISTER_RATE_LIMIT` | Optional, defaults to `5` |
+| `WEB_ORIGINS` | The web client's origin, such as `https://example.com` (no trailing slash). Several are separated by commas; without it browsers on other origins cannot read the API |
 | `ANTHROPIC_API_KEY` | Optional. Without it the API runs and only the AI endpoints answer `503` |
 | `ANTHROPIC_MODEL` | Optional, defaults to `claude-haiku-5-5` |
 | `AI_DAILY_LIMIT` | Optional, real model calls per user per UTC day, defaults to `10` |

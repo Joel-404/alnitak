@@ -11,6 +11,20 @@ const envSchema = z.object({
     .regex(/^\d+$/, 'must be a non-negative integer')
     .default('0')
     .transform(Number),
+  // Browser origins allowed to call the API, separated by commas. Empty allows none.
+  // An origin has no path or trailing slash; a wrong one would silently never match.
+  WEB_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    )
+    .refine((origins) =>
+      origins.every((origin) => URL.canParse(origin) && new URL(origin).origin === origin),
+    ),
   // Without a key the API still runs; only the AI endpoints answer 503.
   // An empty value (ANTHROPIC_API_KEY=) counts as not set.
   ANTHROPIC_API_KEY: z
@@ -46,6 +60,7 @@ export const env = {
   jwtSecret: result.data.JWT_SECRET,
   registerRateLimit: result.data.REGISTER_RATE_LIMIT,
   trustProxy: result.data.TRUST_PROXY,
+  webOrigins: result.data.WEB_ORIGINS,
   anthropicApiKey: result.data.ANTHROPIC_API_KEY,
   anthropicModel: result.data.ANTHROPIC_MODEL,
   aiDailyLimit: result.data.AI_DAILY_LIMIT,
