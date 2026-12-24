@@ -201,7 +201,9 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | A failed seed does not stop the API from starting | `migrate && seed && start` | The demo is an extra; real users should not lose the service because of it. A failed migration still stops the start |
 | The demo user has an address that fails email validation and a random password that is never stored | A normal account with a known password | Nobody can register that address first, or log in and get a token without the read-only claim |
 
-## Web client
+## Phase 5: Web client
+
+### Setup
 
 | Decision | Alternative | Why |
 | --- | --- | --- |
