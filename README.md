@@ -23,7 +23,7 @@ The demo analyses are samples written by hand (`"model": "handwritten-sample"`),
 
 ## Status
 
-In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. Next: the web client and the background worker.
+In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. In progress: the web client. Next: the background worker.
 
 ## Tech stack
 
@@ -34,7 +34,7 @@ In development. The API is deployed with authentication, applications, CVs, AI m
 - **Tests:** `node:test` and supertest against a dedicated test database
 - **Background worker:** TypeScript (planned)
 - **AI:** Claude API with structured outputs, a provider interface with a fake for tests, per-user cache and daily quota, evals
-- **Frontend:** HTML, CSS, TypeScript (planned)
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS, Vitest and Testing Library (in progress)
 
 ## Architecture
 
@@ -43,7 +43,7 @@ flowchart LR
     user([User])
 
     subgraph client [Frontend]
-        web[Web client<br/>HTML, CSS, TS]
+        web[Web client<br/>React + Vite + Tailwind]
     end
 
     subgraph backend [Backend]
@@ -137,7 +137,13 @@ alnitak/
 │   ├── evals/             Evals for the match analysis (real model, run by hand)
 │   └── tests/             Integration and unit tests
 ├── worker/                Scheduled jobs (planned)
-├── frontend/              Web client (planned)
+├── frontend/              Web client (React, in progress)
+│   ├── src/
+│   │   ├── pages/         One component per screen
+│   │   ├── components/    Pieces shared by the screens
+│   │   ├── app.tsx        Routes
+│   │   └── index.css      Tailwind and the theme colors
+│   └── tests/             Component tests
 └── docs/                  Diagrams and technical documentation
 ```
 
@@ -182,10 +188,20 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 
 Health check: `GET http://localhost:3000/health`
 
-### Checks
+### Web client
 
 ```bash
-npm test              # applies pending migrations to the test database first
+cd frontend
+npm install
+npm run dev     # http://localhost:5173
+```
+
+### Checks
+
+Both `api/` and `frontend/` have the same commands:
+
+```bash
+npm test              # in api/, applies pending migrations to the test database first
 npm run typecheck
 npm run format:check
 ```
