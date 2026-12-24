@@ -212,3 +212,15 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | Colors named by role (`surface`, `muted`, `accent`), each holding its light and dark value with `light-dark()` | Tailwind's palette with `dark:` in every component | A component states its intent once and dark mode follows. Changing the palette means editing one block |
 | Vitest and Testing Library, while the API uses `node:test` | `node:test` in both | Node can strip types but cannot run JSX. Vitest reuses the Vite configuration, so tests and build compile the code the same way |
 | Tests find elements by role and visible name | CSS classes or test ids | They check what a user perceives, and fail when a button or heading loses its accessible name |
+
+### API access and session
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| One API client that adds the token and turns every failure into an `ApiError` | `fetch` in each screen | A screen handles one error type with a message it can show. A network failure or an HTML answer from the host never reaches it raw |
+| Token in `sessionStorage` | `localStorage`, or an `httpOnly` cookie | It survives a reload and is gone when the tab closes. A script injected in the page could still read it: a cookie would prevent that but needs CSRF protection and both sites under one domain. The token lasts one hour and React escapes the text it renders |
+| A `401` ends the session only if a token was sent | Every `401` ends it | On the login form a `401` means a wrong password |
+| The session also ends by itself when the token expires | Waiting for the next `401` | The user returns to the login page before filling in a form that would be rejected |
+| React context for the session | A state library | It is the only state shared by every screen |
+| CORS with an allowlist (`WEB_ORIGINS`), none by default | `*` | Only the web client's origin can read the API from a browser. The variable is validated at startup, because a trailing slash would silently never match |
+| Vite proxies `/api` in development | Allowing `localhost` through CORS | No extra configuration to run it locally, and production never needs `localhost` in the allowlist |

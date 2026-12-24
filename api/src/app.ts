@@ -1,3 +1,4 @@
+import cors from 'cors';
 import express from 'express';
 import { createLlmClient } from './ai/create-llm-client.ts';
 import type { LlmClient } from './ai/llm-client.ts';
@@ -55,6 +56,9 @@ export const createApp = ({
   app.set('trust proxy', env.trustProxy);
   app.disable('x-powered-by');
 
+  // Before everything else, so error responses (401, 429...) also carry the CORS headers.
+  // Without them the browser hides the response and the web client cannot show the message.
+  app.use(cors({ origin: env.webOrigins, maxAge: 600 }));
   app.use(express.json());
 
   // The bare URL is what people open first: point them somewhere useful instead of a 404.

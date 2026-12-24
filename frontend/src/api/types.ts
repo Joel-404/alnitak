@@ -1,0 +1,51 @@
+// The JSON the API returns. Dates are ISO strings and ids are strings (BIGINT in the database).
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+};
+
+export type AuthResult = {
+  token: string;
+  tokenType: 'Bearer';
+  // Seconds
+  expiresIn: number;
+  user: User;
+};
+
+export type ApplicationStatus =
+  'saved' | 'applied' | 'technical_test' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
+
+export type WorkMode = 'remote' | 'hybrid' | 'onsite';
+
+export type Application = {
+  id: string;
+  company: string;
+  position: string;
+  jobUrl: string | null;
+  jobDescription: string | null;
+  platform: string | null;
+  workMode: WorkMode | null;
+  status: ApplicationStatus;
+  // Date only, such as 2026-12-23
+  appliedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ApplicationPage = {
+  items: Application[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type ApplicationEvent = {
+  id: string;
+  // null for the first event, when the application was created
+  fromStatus: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  note: string | null;
+  changedAt: string;
+};
