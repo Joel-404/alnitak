@@ -200,3 +200,13 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | The demo is rebuilt on every start, in one transaction, keeping the user row | Seeding once | Dates stay recent and changes to the data ship with a deploy. Tokens already issued stay valid, and a failed seed leaves the previous data |
 | A failed seed does not stop the API from starting | `migrate && seed && start` | The demo is an extra; real users should not lose the service because of it. A failed migration still stops the start |
 | The demo user has an address that fails email validation and a random password that is never stored | A normal account with a known password | Nobody can register that address first, or log in and get a token without the read-only claim |
+
+## Web client
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| React with Vite, as a static single-page app | Next.js, or server-rendered pages from Express | Everything useful is behind a login, so there is little to gain from server rendering. Static files are free to host and never sleep, unlike the API |
+| Tailwind CSS without a component library | Plain CSS, or shadcn/ui | Consistent spacing and sizes with few files. The app has a handful of screens, so building its few components is quicker than adapting a library |
+| Colors named by role (`surface`, `muted`, `accent`), each holding its light and dark value with `light-dark()` | Tailwind's palette with `dark:` in every component | A component states its intent once and dark mode follows. Changing the palette means editing one block |
+| Vitest and Testing Library, while the API uses `node:test` | `node:test` in both | Node can strip types but cannot run JSX. Vitest reuses the Vite configuration, so tests and build compile the code the same way |
+| Tests find elements by role and visible name | CSS classes or test ids | They check what a user perceives, and fail when a button or heading loses its accessible name |

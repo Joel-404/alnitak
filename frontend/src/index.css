@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/*
+ * Colors are named by their role, not their hue: bg-surface, text-muted, bg-accent.
+ * Each one holds its light and dark value, so components rarely need the dark: prefix.
+ */
+@theme {
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: light-dark(#f3f6fc, #0b1224);
+  --color-surface: light-dark(#ffffff, #141e38);
+  --color-line: light-dark(#d3dcec, #2a3757);
+  --color-ink: light-dark(#111b33, #e9eefa);
+  --color-muted: light-dark(#4d5b7a, #a3b0cd);
+  --color-accent: light-dark(#1d5fd1, #7cb2ff);
+  --color-accent-strong: light-dark(#174da9, #a3c9ff);
+  --color-on-accent: light-dark(#ffffff, #0b1224);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
