@@ -21,7 +21,10 @@ const optionalFields = {
   jobDescription: z.string().trim().min(1).max(20000),
   platform: requiredText(100),
   workMode: z.enum(WORK_MODES),
-  appliedAt: z.iso.date(),
+  // Year 0000 is a valid ISO date that PostgreSQL rejects. ISO dates compare well as text.
+  appliedAt: z.iso
+    .date()
+    .refine((date) => date >= '1970-01-01' && date <= '2100-12-31', 'Date out of range'),
 };
 
 export const createApplicationSchema = z.object({
