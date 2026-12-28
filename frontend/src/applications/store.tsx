@@ -30,6 +30,7 @@ type ApplicationsContextValue = {
   reload: () => void;
   // Rejects with an ApiError after putting the application back where it was.
   move: (application: Application, to: ApplicationStatus, note?: string) => Promise<void>;
+  setScore: (applicationId: string, score: number) => void;
 };
 
 const PAGE_SIZE = 100;
@@ -110,6 +111,19 @@ export const ApplicationsProvider = ({ children }: { children: ReactNode }) => {
     return {
       state,
       reload,
+
+      setScore: (applicationId, score) =>
+        update((data) => ({
+          ...data,
+          journeys: {
+            ...data.journeys,
+            [applicationId]: {
+              applicationId,
+              events: data.journeys[applicationId]?.events ?? [],
+              latestScore: score,
+            },
+          },
+        })),
 
       async move(application, to, note) {
         const moved = { ...application, status: to };

@@ -112,11 +112,20 @@ type SkyMapProps = {
   now?: number;
   // When given, each star is a link.
   hrefFor?: (id: string) => string;
+  // The line of text under the map
+  caption?: boolean;
 };
 
 const MAX_LABELS = 16;
 
-export const SkyMap = ({ stars, label, height = 440, now, hrefFor }: SkyMapProps) => {
+export const SkyMap = ({
+  stars,
+  label,
+  height = 440,
+  now,
+  hrefFor,
+  caption = true,
+}: SkyMapProps) => {
   const [ref, width] = useWidth(960);
   const [openedAt] = useState(() => Date.now());
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -209,11 +218,13 @@ export const SkyMap = ({ stars, label, height = 440, now, hrefFor }: SkyMapProps
           );
         })}
       </svg>
-      <p aria-hidden="true" className="mt-3 min-h-6 text-sm text-muted">
-        {active
-          ? describe(active)
-          : 'Each star is an application. It climbs with every stage, and grows with how well your CV matches.'}
-      </p>
+      {caption && (
+        <p aria-hidden="true" className="mt-3 min-h-6 text-sm text-muted">
+          {active
+            ? describe(active)
+            : 'Each star is an application. It climbs with every stage, and grows with how well your CV matches.'}
+        </p>
+      )}
     </div>
   );
 };
