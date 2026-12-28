@@ -10,6 +10,7 @@ import {
 import { ApiError, type ApiClient } from '../api/client.ts';
 import type {
   Application,
+  ApplicationInput,
   ApplicationJourney,
   ApplicationPage,
   ApplicationStatus,
@@ -31,6 +32,9 @@ type ApplicationsContextValue = {
   // Rejects with an ApiError after putting the application back where it was.
   move: (application: Application, to: ApplicationStatus, note?: string) => Promise<void>;
   setScore: (applicationId: string, score: number) => void;
+  create: (input: ApplicationInput, status: ApplicationStatus) => Promise<Application>;
+  edit: (id: string, input: ApplicationInput) => Promise<void>;
+  remove: (id: string) => Promise<void>;
 };
 
 const PAGE_SIZE = 100;
@@ -124,6 +128,52 @@ export const ApplicationsProvider = ({ children }: { children: ReactNode }) => {
             },
           },
         })),
+
+      async create(input, status) {
+        // Creating rejects null: a field without a value is left out.
+        const filled = Object.fromEntries(
+          Object.entries(input).filter(([, fieldValue]) => fieldValue !== null),
+        );
+        const { application } = await api.post<{ application: Application }>('/applications', {
+          ...filled,
+          status,
+        });
+        const event = {
+          id: `${application.id}-created`,
+          fromStatus: null,
+          toStatus: application.status,
+          note: null,
+          changedAt: application.createdAt,
+        };
+        update(({ applications, journeys }) => ({
+          applications: [application, ...applications],
+          journeys: {
+            ...journeys,
+            [application.id]: {
+              applicationId: application.id,
+              latestScore: null,
+              events: [event],
+            },
+          },
+        }));
+        return application;
+      },
+
+      async edit(id, input) {
+        const { application } = await api.patch<{ application: Application }>(
+          `/applications/${id}`,
+          input,
+        );
+        update((data) => withApplication(data, application));
+      },
+
+      async remove(id) {
+        await api.delete(`/applications/${id}`);
+        update((data) => ({
+          ...data,
+          applications: data.applications.filter((item) => item.id !== id),
+        }));
+      },
 
       async move(application, to, note) {
         const moved = { ...application, status: to };

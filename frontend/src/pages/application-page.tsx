@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { Application } from '../api/types.ts';
+import { ApplicationForm } from '../applications/application-form.tsx';
 import { toSkyStar } from '../applications/insights.ts';
 import { MoveSelect } from '../applications/move-select.tsx';
 import { StageMark } from '../applications/stage-mark.tsx';
@@ -8,7 +9,10 @@ import { useApplications } from '../applications/store.tsx';
 import { useMove } from '../applications/use-move.tsx';
 import { MatchSection } from '../matches/match-section.tsx';
 import { SkyMap } from '../sky/sky-map.tsx';
-import { ButtonLink } from '../ui/button.tsx';
+import { useSession } from '../session/session.tsx';
+import { Button, ButtonLink } from '../ui/button.tsx';
+import { ConfirmDialog } from '../ui/confirm-dialog.tsx';
+import { useToast } from '../ui/toast.tsx';
 
 const WORK_MODES = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
 
@@ -51,7 +55,11 @@ const Facts = ({ application }: { application: Application }) => {
 
 export const ApplicationPage = () => {
   const { id } = useParams();
-  const { state } = useApplications();
+  const { state, edit, remove } = useApplications();
+  const { session } = useSession();
+  const notify = useToast();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<'edit' | 'delete' | null>(null);
   const { requestMove, dialog } = useMove();
   const [now] = useState(() => Date.now());
 
@@ -92,6 +100,12 @@ export const ApplicationPage = () => {
             onMove={(to) => requestMove(application, to)}
             className="min-h-10"
           />
+          <Button variant="secondary" onClick={() => setOpen('edit')} disabled={session?.isDemo}>
+            Edit
+          </Button>
+          <Button variant="danger" onClick={() => setOpen('delete')} disabled={session?.isDemo}>
+            Delete
+          </Button>
         </div>
       </header>
 
@@ -153,6 +167,31 @@ export const ApplicationPage = () => {
         </section>
       </div>
       {dialog}
+      {open === 'edit' && (
+        <ApplicationForm
+          application={application}
+          onClose={() => setOpen(null)}
+          onSave={async (input) => {
+            await edit(application.id, input);
+            notify('Changes saved');
+          }}
+        />
+      )}
+      {open === 'delete' && (
+        <ConfirmDialog
+          title={`Delete ${application.company}?`}
+          action="Delete application"
+          onClose={() => setOpen(null)}
+          onConfirm={async () => {
+            await remove(application.id);
+            notify(`${application.company} deleted`);
+            navigate('/applications', { replace: true });
+          }}
+        >
+          Its history and analyses are deleted too. If the company said no, move it to Rejected
+          instead and keep the record.
+        </ConfirmDialog>
+      )}
     </article>
   );
 };

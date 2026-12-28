@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Link, Outlet } from 'react-router';
 import { ApplicationsProvider, useApplications } from '../applications/store.tsx';
 import { useSession } from '../session/session.tsx';
 import { Button } from '../ui/button.tsx';
@@ -48,7 +48,11 @@ export const Workspace = () => {
         {session?.isDemo && (
           <p className="mb-8 border-l-2 border-accent pl-4 text-muted">
             This is a demo with invented companies. Move the cards and look around: nothing you do
-            here is saved.
+            here is saved.{' '}
+            <Link to="/register" className="text-accent underline">
+              Create an account
+            </Link>{' '}
+            to add your own.
           </p>
         )}
         <Content />

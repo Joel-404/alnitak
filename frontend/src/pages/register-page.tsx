@@ -14,7 +14,8 @@ export const RegisterPage = () => {
   const { state } = useLocation();
   const { pending, error, fieldErrors, submit } = useSubmit();
 
-  if (session) {
+  // The demo can come here to get a real account.
+  if (session && !session.isDemo) {
     return <Navigate to={returnPath(state)} replace />;
   }
 

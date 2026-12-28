@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { ApplicationForm } from '../applications/application-form.tsx';
 import { Board } from '../applications/board.tsx';
 import { describeSummary, matchesSearch, summarize, toSkyStar } from '../applications/insights.ts';
 import { useApplications } from '../applications/store.tsx';
 import { useMove } from '../applications/use-move.tsx';
 import { SkyMap } from '../sky/sky-map.tsx';
+import { useSession } from '../session/session.tsx';
+import { Button } from '../ui/button.tsx';
 import { cx } from '../ui/cx.ts';
+import { useToast } from '../ui/toast.tsx';
 
 const VIEWS = [
   { key: 'board', label: 'Board' },
@@ -13,7 +17,10 @@ const VIEWS = [
 ];
 
 export const ApplicationsPage = () => {
-  const { state } = useApplications();
+  const { state, create } = useApplications();
+  const { session } = useSession();
+  const notify = useToast();
+  const [creating, setCreating] = useState(false);
   const { requestMove, dialog } = useMove();
   const [now] = useState(() => Date.now());
   // In the address, so a view can be shared, reloaded and reached with the back button.
@@ -69,6 +76,9 @@ export const ApplicationsPage = () => {
             onChange={(event) => setParams(withParam('q', event.target.value), { replace: true })}
             className="w-44 rounded-lg border border-line bg-surface px-3 py-2 placeholder:text-muted"
           />
+          <Button onClick={() => setCreating(true)} disabled={session?.isDemo}>
+            New application
+          </Button>
         </div>
       </div>
 
@@ -104,6 +114,15 @@ export const ApplicationsPage = () => {
         application.
       </p>
       {dialog}
+      {creating && (
+        <ApplicationForm
+          onClose={() => setCreating(false)}
+          onSave={async (input, status) => {
+            const { company } = await create(input, status);
+            notify(`${company} saved`);
+          }}
+        />
+      )}
     </>
   );
 };

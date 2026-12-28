@@ -15,7 +15,8 @@ export const LoginPage = () => {
   const { pending, error, submit } = useSubmit();
 
   // Also what happens right after a successful login: the session appears and this redirects.
-  if (session) {
+  // The demo can come here to get a real account.
+  if (session && !session.isDemo) {
     return <Navigate to={returnPath(state)} replace />;
   }
 

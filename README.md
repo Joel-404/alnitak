@@ -23,7 +23,15 @@ The demo analyses are samples written by hand (`"model": "handwritten-sample"`),
 
 ## Status
 
-In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. In progress: the web client. Next: the background worker.
+In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. The web client is finished and about to be deployed. Next: the background worker.
+
+## Web client
+
+- **Sky map:** each application is a star. It climbs with every stage, its size is the CV match, and its color goes from cool to hot like real stars. Closed applications set below the horizon.
+- **Board:** drag a card to another stage, or use its menu with the keyboard or a finger. Only the moves the API allows are accepted.
+- **Application page:** its path, its history with notes, and the CV match with evidence for every strength.
+- **Quick search:** Ctrl+K from any page.
+- Light and dark mode, phone layout, and no violations in an axe audit (WCAG 2.1 AA) of the main screens.
 
 ## Tech stack
 
@@ -34,7 +42,7 @@ In development. The API is deployed with authentication, applications, CVs, AI m
 - **Tests:** `node:test` and supertest against a dedicated test database
 - **Background worker:** TypeScript (planned)
 - **AI:** Claude API with structured outputs, a provider interface with a fake for tests, per-user cache and daily quota, evals
-- **Frontend:** React, Vite, TypeScript, Tailwind CSS, Vitest and Testing Library (in progress)
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS, Vitest and Testing Library
 
 ## Architecture
 
@@ -138,10 +146,15 @@ alnitak/
 │   ├── evals/             Evals for the match analysis (real model, run by hand)
 │   └── tests/             Integration and unit tests
 ├── worker/                Scheduled jobs (planned)
-├── frontend/              Web client (React, in progress)
+├── frontend/              Web client (React)
 │   ├── src/
 │   │   ├── pages/         One component per screen
-│   │   ├── components/    Pieces shared by the screens
+│   │   ├── applications/  Shared data, board, forms and rules of the stages
+│   │   ├── sky/           Sky map: geometry and drawing
+│   │   ├── matches/       CV match report
+│   │   ├── resumes/       CV form
+│   │   ├── components/    Page frame, workspace and quick search
+│   │   ├── ui/            Buttons, fields, dialogs and messages
 │   │   ├── api/           API client and response types
 │   │   ├── session/       Signed-in user, demo flag and protected routes
 │   │   ├── app.tsx        Routes
