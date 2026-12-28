@@ -11,8 +11,9 @@ import type {
 } from '../schemas/applications.schemas.ts';
 import { HttpError } from '../utils/http-error.ts';
 
-// Bounds the size of the response. Far above what one person applies to.
-export const JOURNEYS_LIMIT = 500;
+// The most applications one account can have, far above what a person applies to. It bounds the
+// storage a single account can use and the size of GET /applications/journeys.
+export const MAX_APPLICATIONS = 500;
 
 export type ApplicationsService = {
   create(userId: string, input: CreateApplicationInput): Promise<Application>;
@@ -34,6 +35,12 @@ export const createApplicationsService = (
   >,
 ): ApplicationsService => ({
   async create(userId, input) {
+    // Not locked: a few requests at once can go slightly over, and that harms nobody.
+    const { total } = await applications.list(userId, { limit: 1, offset: 0 });
+    if (total >= MAX_APPLICATIONS) {
+      throw new HttpError(409, `You can keep up to ${MAX_APPLICATIONS} applications`);
+    }
+
     return applications.create(userId, input);
   },
 
@@ -42,7 +49,7 @@ export const createApplicationsService = (
   },
 
   async listJourneys(userId) {
-    return applications.listJourneys(userId, JOURNEYS_LIMIT);
+    return applications.listJourneys(userId, MAX_APPLICATIONS);
   },
 
   async findById(userId, id) {

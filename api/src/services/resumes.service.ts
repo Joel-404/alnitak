@@ -6,6 +6,8 @@ import type {
 import type { CreateResumeInput, UpdateResumeInput } from '../schemas/resumes.schemas.ts';
 import { HttpError } from '../utils/http-error.ts';
 
+export const MAX_RESUMES = 20;
+
 export type ResumesService = {
   create(userId: string, input: CreateResumeInput): Promise<Resume>;
   list(userId: string): Promise<ResumeSummary[]>;
@@ -19,6 +21,10 @@ export const resumeNotFound = () => new HttpError(404, 'Resume not found');
 
 export const createResumesService = (resumes: ResumesRepository): ResumesService => ({
   async create(userId, input) {
+    if ((await resumes.list(userId)).length >= MAX_RESUMES) {
+      throw new HttpError(409, `You can keep up to ${MAX_RESUMES} CVs`);
+    }
+
     return resumes.create(userId, input);
   },
 

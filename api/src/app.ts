@@ -1,12 +1,13 @@
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { createLlmClient } from './ai/create-llm-client.ts';
 import type { LlmClient } from './ai/llm-client.ts';
 import { env } from './config/env.ts';
 import { pool } from './db/pool.ts';
 import { errorHandler } from './middlewares/error-handler.ts';
 import { notFound } from './middlewares/not-found.ts';
-import { createRegisterLimiter } from './middlewares/rate-limit.ts';
+import { createApiLimiter, createRegisterLimiter } from './middlewares/rate-limit.ts';
 import { createAiUsageRepository } from './repositories/ai-usage.repository.ts';
 import { createApplicationsRepository } from './repositories/applications.repository.ts';
 import { createMatchAnalysesRepository } from './repositories/match-analyses.repository.ts';
@@ -29,6 +30,7 @@ type AppOptions = {
   // Tests pass a fake client, or null to check the "not configured" path.
   llm?: LlmClient | null;
   aiDailyLimit?: number;
+  requestLimit?: number;
 };
 
 // PostgreSQL text cannot hold a NUL character, and text copied from a PDF sometimes has one.
@@ -39,6 +41,7 @@ const withoutNul = (key: string, value: unknown) =>
 export const createApp = ({
   llm = createLlmClient(env),
   aiDailyLimit = env.aiDailyLimit,
+  requestLimit,
 }: AppOptions = {}) => {
   const usersRepository = createUsersRepository(pool);
   const authService = createAuthService(usersRepository);
@@ -61,11 +64,20 @@ export const createApp = ({
   // Behind a proxy (Render), req.ip is the proxy's address unless Express trusts it to report
   // the client's IP in X-Forwarded-For. The rate limits key on req.ip, so this must be right.
   app.set('trust proxy', env.trustProxy);
-  app.disable('x-powered-by');
+  // Also removes X-Powered-By.
+  app.use(helmet());
+  app.use((req, res, next) => {
+    // Answers hold CVs and private notes: neither the browser nor a proxy may keep a copy.
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   // Before everything else, so error responses (401, 429...) also carry the CORS headers.
   // Without them the browser hides the response and the web client cannot show the message.
   app.use(cors({ origin: env.webOrigins, maxAge: 600 }));
+  // Before the limit: Render checks it all the time, and a 429 would look like a crash.
+  app.use('/health', healthRoutes);
+  app.use(createApiLimiter({ limit: requestLimit }));
   app.use(express.json({ reviver: withoutNul }));
 
   // The bare URL is what people open first: point them somewhere useful instead of a 404.
@@ -79,7 +91,6 @@ export const createApp = ({
       source: 'https://github.com/Joel-404/alnitak',
     });
   });
-  app.use('/health', healthRoutes);
   app.use(
     '/auth',
     createAuthRouter(authService, {

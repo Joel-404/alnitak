@@ -98,7 +98,7 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | GET | `/auth/me` | Bearer token | The authenticated user |
 | POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
 | GET | `/applications` | Bearer token | The user's applications, newest first, with `total`. Query: `status`, `limit` (default 20, max 100), `offset` |
-| GET | `/applications/journeys` | Bearer token | For each of the user's applications (newest 500), its status history and the score of its newest analysis |
+| GET | `/applications/journeys` | Bearer token | For each of the user's applications (at most 500 per account), its status history and the score of its newest analysis |
 | GET | `/applications/:id` | Bearer token | One application |
 | PATCH | `/applications/:id` | Bearer token | Partial update of `company`, `position`, `jobUrl`, `jobDescription`, `platform`, `workMode`, `appliedAt`; `null` clears an optional field. The status is not editable here |
 | DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
@@ -258,7 +258,7 @@ Environment variables:
 | `NODE_ENV` | `production` |
 | `DATABASE_URL` | Neon's **direct** connection string (not the `-pooler` one), with `sslmode=require` |
 | `JWT_SECRET` | A new random value used only in production |
-| `TRUST_PROXY` | `1` (Render puts one proxy in front of the service) |
+| `TRUST_PROXY` | `3`: Render adds three addresses to `X-Forwarded-For` (the client, Cloudflare and its own proxy). With a lower number the rate limits count a proxy, shared by many visitors; with a higher one a client could fake its address |
 | `REGISTER_RATE_LIMIT` | Optional, defaults to `5` |
 | `WEB_ORIGINS` | The web client's origin, such as `https://example.com` (no trailing slash). Several are separated by commas; without it browsers on other origins cannot read the API |
 | `ANTHROPIC_API_KEY` | Optional. Without it the API runs and only the AI endpoints answer `503` |
