@@ -111,7 +111,7 @@ erDiagram
 
 ## Match analyses
 
-- Every row is one real model call whose answer was usable, except the demo account's samples (`model` is `handwritten-sample`, zero tokens). A cached answer returns the existing row and inserts nothing, and a failed call stores nothing, so the daily quota is a count of rows. It does not include calls that failed, even when the provider charged for them (a refusal, or an answer cut off by `max_tokens`).
+- Every row is one real model call whose answer was usable, except the demo account's samples (`model` is `handwritten-sample`, zero tokens). A cached answer returns the existing row and inserts nothing, and a failed call stores nothing. The daily quota does not count these rows: it uses `ai_usage`, which survives deleting the application and also counts calls that failed after reaching the model.
 - The cache looks up `user_id`, `application_id` and `input_hash` together, and returns the newest match. The hash covers the company, position, job description, CV text, model and prompt version, so changing any of them is a new analysis. `input_hash` has no index of its own: an application has few analyses, and `match_analyses_application_id_created_at_idx` already narrows the search to them.
 - `score` is stored twice: inside `result`, which is what the API returns, and in its own column, where the database can check its range.
 
