@@ -10,6 +10,7 @@ erDiagram
     applications ||--o{ match_analyses : "has"
     resumes |o--o{ match_analyses : "used in"
     users ||--o{ match_analyses : "owns"
+    users ||--o{ ai_usage : "spends"
 
     users {
         bigint id PK
@@ -54,6 +55,14 @@ erDiagram
         timestamptz updated_at
     }
 
+    ai_usage {
+        bigint user_id PK,FK
+        date day PK "UTC"
+        integer calls
+        bigint input_tokens
+        bigint output_tokens
+    }
+
     match_analyses {
         bigint id PK
         bigint user_id FK
@@ -92,7 +101,7 @@ erDiagram
 | match_analyses | `user_id` column | Copied from the application when the row is created, so the daily quota and the cache filter by user without a join |
 | match_analyses | `score` and token checks | `score` between 0 and 100, token counts not negative |
 | match_analyses | `match_analyses_application_id_created_at_idx` | Lists an application's analyses newest first |
-| match_analyses | `match_analyses_user_id_created_at_idx` | Counts a user's analyses and tokens since the start of the UTC day (quota) or month (`GET /ai/usage`) |
+| ai_usage | primary key `(user_id, day)` | One counter per user and UTC day. The quota adds to it in a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE calls < limit`, so parallel requests cannot go over |
 
 ## Status history
 
@@ -102,7 +111,7 @@ erDiagram
 
 ## Match analyses
 
-- Every row is one real model call whose answer was usable, except the demo account's samples (`model` is `handwritten-sample`, zero tokens). A cached answer returns the existing row and inserts nothing, and a failed call stores nothing, so the daily quota is a count of rows. It does not include calls that failed, even when the provider charged for them (a refusal, or an answer cut off by `max_tokens`).
+- Every row is one real model call whose answer was usable, except the demo account's samples (`model` is `handwritten-sample`, zero tokens). A cached answer returns the existing row and inserts nothing, and a failed call stores nothing. The daily quota does not count these rows: it uses `ai_usage`, which survives deleting the application and also counts calls that failed after reaching the model.
 - The cache looks up `user_id`, `application_id` and `input_hash` together, and returns the newest match. The hash covers the company, position, job description, CV text, model and prompt version, so changing any of them is a new analysis. `input_hash` has no index of its own: an application has few analyses, and `match_analyses_application_id_created_at_idx` already narrows the search to them.
 - `score` is stored twice: inside `result`, which is what the API returns, and in its own column, where the database can check its range.
 

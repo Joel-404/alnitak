@@ -1,4 +1,4 @@
-import { type LlmClient, LlmError, llmErrorToHttp } from '../ai/llm-client.ts';
+import { type LlmClient, LlmError, type LlmErrorKind, llmErrorToHttp } from '../ai/llm-client.ts';
 import {
   buildMatchPrompt,
   MATCH_MAX_TOKENS,
@@ -7,9 +7,9 @@ import {
   matchAnalysisSchema,
   matchInputHash,
 } from '../ai/prompts/match-analysis.ts';
+import type { AiUsage, AiUsageRepository } from '../repositories/ai-usage.repository.ts';
 import type { ApplicationsRepository } from '../repositories/applications.repository.ts';
 import type {
-  AiUsage,
   MatchAnalysesRepository,
   MatchAnalysis,
 } from '../repositories/match-analyses.repository.ts';
@@ -39,6 +39,7 @@ type Dependencies = {
   applications: Pick<ApplicationsRepository, 'findById'>;
   resumes: Pick<ResumesRepository, 'findById'>;
   analyses: MatchAnalysesRepository;
+  aiUsage: AiUsageRepository;
   llm: LlmClient | null;
   dailyLimit: number;
   now?: () => Date;
@@ -50,12 +51,19 @@ const startOfUtcDay = (date: Date) =>
 const startOfUtcMonth = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 
+const toDay = (date: Date) => date.toISOString().slice(0, 10);
+
+// The provider did not produce an answer, so there is nothing to pay. A timeout is not here:
+// the model may have been working, and billing, when the wait ended.
+const FREE_FAILURES = new Set<LlmErrorKind>(['not_configured', 'unavailable', 'rate_limited']);
+
 const nextUtcDay = (date: Date) => new Date(startOfUtcDay(date).getTime() + 24 * 60 * 60 * 1000);
 
 export const createMatchService = ({
   applications,
   resumes,
   analyses,
+  aiUsage,
   llm,
   dailyLimit,
   now = () => new Date(),
@@ -96,10 +104,10 @@ export const createMatchService = ({
       return { analysis: cached, cached: true };
     }
 
-    // Two requests at the same moment can both pass this check and go one over the limit.
-    // That is accepted: the limit is about cost, and one extra call is cheap.
-    const today = await analyses.usageSince(userId, startOfUtcDay(now()));
-    if (today.analyses >= dailyLimit) {
+    // Reserved before calling the model, so parallel requests, deleted applications and answers
+    // that cannot be used all count. The day is fixed here: the call may end after midnight.
+    const day = toDay(now());
+    if (!(await aiUsage.reserve(userId, day, dailyLimit))) {
       throw new HttpError(429, 'Daily AI analysis limit reached, try again tomorrow', {
         limit: dailyLimit,
         resetsAt: nextUtcDay(now()).toISOString(),
@@ -116,12 +124,17 @@ export const createMatchService = ({
       });
     } catch (err) {
       if (err instanceof LlmError) {
+        if (FREE_FAILURES.has(err.kind)) {
+          await aiUsage.release(userId, day);
+        }
         // Log the kind and the provider's reason, never the CV or the offer.
         console.error(`Match analysis failed (${err.kind}): ${err.message}`);
         throw llmErrorToHttp(err);
       }
       throw err;
     }
+
+    await aiUsage.addTokens(userId, day, answer.usage);
 
     const analysis = await analyses.create({
       userId,
@@ -134,6 +147,10 @@ export const createMatchService = ({
       inputTokens: answer.usage.inputTokens,
       outputTokens: answer.usage.outputTokens,
     });
+
+    if (!analysis) {
+      throw new HttpError(409, 'The application or the CV was deleted during the analysis');
+    }
 
     return { analysis, cached: false };
   },
@@ -172,8 +189,8 @@ export const createMatchService = ({
   async usage(userId) {
     const current = now();
     const [today, month] = await Promise.all([
-      analyses.usageSince(userId, startOfUtcDay(current)),
-      analyses.usageSince(userId, startOfUtcMonth(current)),
+      aiUsage.since(userId, toDay(current)),
+      aiUsage.since(userId, toDay(startOfUtcMonth(current))),
     ]);
 
     return {

@@ -7,6 +7,7 @@ import { pool } from './db/pool.ts';
 import { errorHandler } from './middlewares/error-handler.ts';
 import { notFound } from './middlewares/not-found.ts';
 import { createRegisterLimiter } from './middlewares/rate-limit.ts';
+import { createAiUsageRepository } from './repositories/ai-usage.repository.ts';
 import { createApplicationsRepository } from './repositories/applications.repository.ts';
 import { createMatchAnalysesRepository } from './repositories/match-analyses.repository.ts';
 import { createResumesRepository } from './repositories/resumes.repository.ts';
@@ -45,6 +46,7 @@ export const createApp = ({
     applications: applicationsRepository,
     resumes: resumesRepository,
     analyses: createMatchAnalysesRepository(pool),
+    aiUsage: createAiUsageRepository(pool),
     llm,
     dailyLimit: aiDailyLimit,
   });

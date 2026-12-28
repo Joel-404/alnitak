@@ -23,21 +23,15 @@ export type NewMatchAnalysis = {
   outputTokens: number;
 };
 
-export type AiUsage = {
-  analyses: number;
-  inputTokens: number;
-  outputTokens: number;
-};
-
 export interface MatchAnalysesRepository {
-  create(data: NewMatchAnalysis): Promise<MatchAnalysis>;
+  // null when the application or the CV was deleted while the model was answering.
+  create(data: NewMatchAnalysis): Promise<MatchAnalysis | null>;
   listForApplication(applicationId: string): Promise<MatchAnalysis[]>;
   findCached(
     userId: string,
     applicationId: string,
     inputHash: string,
   ): Promise<MatchAnalysis | null>;
-  usageSince(userId: string, since: Date): Promise<AiUsage>;
 }
 
 type MatchAnalysisRow = {
@@ -51,6 +45,8 @@ type MatchAnalysisRow = {
   output_tokens: number;
   created_at: Date;
 };
+
+const FOREIGN_KEY_VIOLATION = '23503';
 
 const COLUMNS = `id, application_id, resume_id, result, model, prompt_version,
   input_tokens, output_tokens, created_at`;
@@ -68,27 +64,34 @@ const toMatchAnalysis = (row: MatchAnalysisRow): MatchAnalysis => ({
 
 export const createMatchAnalysesRepository = (pool: Pool): MatchAnalysesRepository => ({
   async create(data) {
-    const { rows } = await pool.query<MatchAnalysisRow>(
-      `INSERT INTO match_analyses
+    try {
+      const { rows } = await pool.query<MatchAnalysisRow>(
+        `INSERT INTO match_analyses
          (user_id, application_id, resume_id, score, result, model, prompt_version,
           input_hash, input_tokens, output_tokens)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING ${COLUMNS}`,
-      [
-        data.userId,
-        data.applicationId,
-        data.resumeId,
-        data.result.score,
-        data.result,
-        data.model,
-        data.promptVersion,
-        data.inputHash,
-        data.inputTokens,
-        data.outputTokens,
-      ],
-    );
+        [
+          data.userId,
+          data.applicationId,
+          data.resumeId,
+          data.result.score,
+          data.result,
+          data.model,
+          data.promptVersion,
+          data.inputHash,
+          data.inputTokens,
+          data.outputTokens,
+        ],
+      );
 
-    return toMatchAnalysis(rows[0]);
+      return toMatchAnalysis(rows[0]);
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === FOREIGN_KEY_VIOLATION) {
+        return null;
+      }
+      throw err;
+    }
   },
 
   // Callers check that the application belongs to the user before listing its analyses.
@@ -115,27 +118,5 @@ export const createMatchAnalysesRepository = (pool: Pool): MatchAnalysesReposito
     );
 
     return rows.length === 0 ? null : toMatchAnalysis(rows[0]);
-  },
-
-  // Every row is a real model call: cache hits return an existing row and insert nothing.
-  async usageSince(userId, since) {
-    const { rows } = await pool.query<{
-      analyses: string;
-      input_tokens: string;
-      output_tokens: string;
-    }>(
-      `SELECT count(*) AS analyses,
-              COALESCE(sum(input_tokens), 0) AS input_tokens,
-              COALESCE(sum(output_tokens), 0) AS output_tokens
-       FROM match_analyses
-       WHERE user_id = $1 AND created_at >= $2`,
-      [userId, since],
-    );
-
-    return {
-      analyses: Number(rows[0].analyses),
-      inputTokens: Number(rows[0].input_tokens),
-      outputTokens: Number(rows[0].output_tokens),
-    };
   },
 });
