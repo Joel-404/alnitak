@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { sampleReport } from '../home/sample-report.ts';
 import { sampleSky } from '../home/sample-sky.ts';
+import { AnalysisReport } from '../matches/analysis-report.tsx';
 import { DemoButton } from '../session/demo-button.tsx';
 import { AFTER_LOGIN } from '../session/after-login.ts';
 import { useSession } from '../session/session.tsx';
@@ -37,6 +39,16 @@ export const HomePage = () => {
       </div>
       <section className="mt-12 sm:mt-16" aria-label="Example">
         <SkyMap stars={sampleSky(now)} now={now} label="Sky map of a sample job search" />
+      </section>
+      <section className="mt-16 border-t border-line pt-12 sm:mt-24 sm:pt-16">
+        <h2 className="max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+          Know what to fix before you send your CV
+        </h2>
+        <p className="mt-4 mb-10 max-w-prose text-lg text-muted">
+          Every strength quotes your CV and every gap points to the offer, so you can check the
+          answer instead of trusting a number. This is a sample.
+        </p>
+        <AnalysisReport report={sampleReport} />
       </section>
     </>
   );

@@ -56,3 +56,26 @@ export type ApplicationJourney = {
   // Oldest first
   events: ApplicationEvent[];
 };
+
+export type ResumeSummary = {
+  id: string;
+  title: string;
+  contentLength: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MatchAnalysis = {
+  id: string;
+  applicationId: string;
+  // null when the CV was deleted afterwards
+  resumeId: string | null;
+  score: number;
+  verdict: 'strong' | 'partial' | 'weak';
+  summary: string;
+  strengths: { point: string; evidence: string }[];
+  gaps: { requirement: string; importance: 'must_have' | 'nice_to_have'; detail: string }[];
+  suggestions: string[];
+  model: string;
+  createdAt: string;
+};

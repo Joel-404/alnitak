@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 import { Layout } from './components/layout.tsx';
 import { Workspace } from './components/workspace.tsx';
+import { ApplicationPage } from './pages/application-page.tsx';
 import { ApplicationsPage } from './pages/applications-page.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { LoginPage } from './pages/login-page.tsx';
@@ -17,6 +18,7 @@ export const App = () => (
       <Route element={<RequireSession />}>
         <Route element={<Workspace />}>
           <Route path="applications" element={<ApplicationsPage />} />
+          <Route path="applications/:id" element={<ApplicationPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
