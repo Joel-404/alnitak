@@ -16,6 +16,36 @@
   --color-accent: light-dark(#1d5fd1, #7cb2ff);
   --color-accent-strong: light-dark(#174da9, #a3c9ff);
   --color-on-accent: light-dark(#ffffff, #0b1224);
+  --color-danger: light-dark(#b3261e, #ff9d94);
+
+  /*
+   * Stages follow the color of real stars, from cool to hot: the closer to an offer, the bluer.
+   * Dark enough on light surfaces, and light enough on dark ones, to be used as text.
+   */
+  --color-stage-saved: light-dark(#5b6785, #9fadcb);
+  --color-stage-applied: light-dark(#a8480f, #ffb27a);
+  --color-stage-test: light-dark(#7d5f00, #ffe08f);
+  --color-stage-interview: light-dark(#0f7285, #a5e6f2);
+  --color-stage-offer: light-dark(#1d5fd1, #7cb2ff);
+  --color-stage-closed: light-dark(#6a6f7d, #8b92a5);
+
+  --animate-draw: draw 1.4s ease-out both;
+  --animate-rise: rise 0.5s ease-out both;
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 @layer base {
@@ -30,4 +60,27 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+
+  dialog::backdrop {
+    background: rgb(8 13 28 / 0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* A halo in the background color keeps the names readable where a line crosses them. */
+@utility sky-label {
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 5px;
+  stroke-linejoin: round;
 }

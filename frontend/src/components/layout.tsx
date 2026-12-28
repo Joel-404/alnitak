@@ -1,22 +1,47 @@
 import { Link, Outlet } from 'react-router';
+import { useSession } from '../session/session.tsx';
+import { Button, ButtonLink } from '../ui/button.tsx';
+import { Logo } from '../ui/logo.tsx';
 
 const REPOSITORY_URL = 'https://github.com/Joel-404/alnitak';
 
 // Shared by every page: <Outlet /> is where React Router renders the current one.
-export const Layout = () => (
-  <div className="flex min-h-dvh flex-col">
-    <header className="border-b border-line">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <Link to="/" className="text-lg font-bold tracking-tight">
-          Alnitak
-        </Link>
-        <a href={REPOSITORY_URL} className="text-sm text-muted hover:text-ink">
-          Source code
-        </a>
-      </div>
-    </header>
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 py-12 sm:py-20">
-      <Outlet />
-    </main>
-  </div>
-);
+export const Layout = () => {
+  const { session, logout } = useSession();
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3">
+          <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+            <Logo />
+            Alnitak
+          </Link>
+          {session ? (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="max-w-40 truncate text-muted">{session.user.name}</span>
+              <Button variant="quiet" onClick={logout} className="px-2">
+                Log out
+              </Button>
+            </div>
+          ) : (
+            <ButtonLink to="/login" variant="quiet" className="text-sm">
+              Log in
+            </ButtonLink>
+          )}
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 sm:py-14">
+        <Outlet />
+      </main>
+      <footer className="border-t border-line">
+        <p className="mx-auto max-w-7xl px-5 py-5 text-sm text-muted">
+          Alnitak is the easternmost star of Orion’s Belt.{' '}
+          <a href={REPOSITORY_URL} className="underline hover:text-ink">
+            See the source code
+          </a>
+        </p>
+      </footer>
+    </div>
+  );
+};
