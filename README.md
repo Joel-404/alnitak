@@ -4,11 +4,15 @@ Job application tracker with AI-powered CV-to-offer matching.
 
 Named after the star in Orion's Belt, one of the first references used to navigate the night sky.
 
+**Live demo:** https://alnitak-web.onrender.com (press "View demo", no account needed)
+
 **Live API:** https://alnitak.onrender.com ([`/health`](https://alnitak.onrender.com/health)). It runs on a free plan, so the first request after a pause takes about a minute.
 
 ## Try it
 
-No account needed. The demo account has four applications with their history, a CV and three stored analyses, and it is read-only.
+Open the [live demo](https://alnitak-web.onrender.com) and press "View demo". You can move the cards on the board; nothing is saved.
+
+The same account works from the terminal. It has four applications with their history, a CV and three stored analyses, and it is read-only.
 
 ```bash
 API=https://alnitak.onrender.com
@@ -23,7 +27,7 @@ The demo analyses are samples written by hand (`"model": "handwritten-sample"`),
 
 ## Status
 
-In development. The API is deployed with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. The web client is finished and about to be deployed. Next: the background worker.
+In development. The API and the web client are deployed, with authentication, applications, CVs, AI matching with cost control, and a demo account. The evals are written but have not been run against the real model yet. Next: the background worker.
 
 ## Web client
 
@@ -264,6 +268,18 @@ Environment variables:
 Render sets `PORT` itself. The migrations use the direct connection because they take a PostgreSQL advisory lock, which a transaction-mode pooler does not keep between statements.
 
 On the free plan the service sleeps after 15 minutes without traffic, so the first request after a pause takes about a minute.
+
+The web client is a separate static site on Render. It never sleeps.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `frontend` |
+| Build command | `npm ci && npm run build` |
+| Publish directory | `dist` |
+| `VITE_API_URL` | `https://alnitak.onrender.com` (read at build time, so a change needs a new deploy) |
+| Rewrite rule | `/*` to `/index.html`, so inner pages work when they are opened directly or reloaded |
+
+Its address has to be in the `WEB_ORIGINS` of the API.
 
 ## Challenges
 
