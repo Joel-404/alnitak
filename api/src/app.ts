@@ -31,6 +31,11 @@ type AppOptions = {
   aiDailyLimit?: number;
 };
 
+// PostgreSQL text cannot hold a NUL character, and text copied from a PDF sometimes has one.
+// Removed here, while the JSON is read, so no field of any route has to remember it.
+const withoutNul = (key: string, value: unknown) =>
+  typeof value === 'string' ? value.replaceAll('\0', '') : value;
+
 export const createApp = ({
   llm = createLlmClient(env),
   aiDailyLimit = env.aiDailyLimit,
@@ -61,7 +66,7 @@ export const createApp = ({
   // Before everything else, so error responses (401, 429...) also carry the CORS headers.
   // Without them the browser hides the response and the web client cannot show the message.
   app.use(cors({ origin: env.webOrigins, maxAge: 600 }));
-  app.use(express.json());
+  app.use(express.json({ reviver: withoutNul }));
 
   // The bare URL is what people open first: point them somewhere useful instead of a 404.
   app.get('/', (req, res) => {

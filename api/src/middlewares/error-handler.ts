@@ -16,6 +16,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return res.status(400).json({ error: { message: 'Malformed JSON body' } });
   }
 
+  // Express could not decode the URL, such as /applications/%ff.
+  if (err instanceof URIError) {
+    return res.status(400).json({ error: { message: 'Malformed URL' } });
+  }
+
   if (err.expose && err.status >= 400 && err.status < 500) {
     return res.status(err.status).json({ error: { message: err.message } });
   }
