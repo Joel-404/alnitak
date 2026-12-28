@@ -10,6 +10,7 @@ erDiagram
     applications ||--o{ match_analyses : "has"
     resumes |o--o{ match_analyses : "used in"
     users ||--o{ match_analyses : "owns"
+    users ||--o{ ai_usage : "spends"
 
     users {
         bigint id PK
@@ -54,6 +55,14 @@ erDiagram
         timestamptz updated_at
     }
 
+    ai_usage {
+        bigint user_id PK,FK
+        date day PK "UTC"
+        integer calls
+        bigint input_tokens
+        bigint output_tokens
+    }
+
     match_analyses {
         bigint id PK
         bigint user_id FK
@@ -92,7 +101,7 @@ erDiagram
 | match_analyses | `user_id` column | Copied from the application when the row is created, so the daily quota and the cache filter by user without a join |
 | match_analyses | `score` and token checks | `score` between 0 and 100, token counts not negative |
 | match_analyses | `match_analyses_application_id_created_at_idx` | Lists an application's analyses newest first |
-| match_analyses | `match_analyses_user_id_created_at_idx` | Counts a user's analyses and tokens since the start of the UTC day (quota) or month (`GET /ai/usage`) |
+| ai_usage | primary key `(user_id, day)` | One counter per user and UTC day. The quota adds to it in a single `INSERT ... ON CONFLICT DO UPDATE ... WHERE calls < limit`, so parallel requests cannot go over |
 
 ## Status history
 
