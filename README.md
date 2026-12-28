@@ -86,6 +86,7 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | GET | `/auth/me` | Bearer token | The authenticated user |
 | POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
 | GET | `/applications` | Bearer token | The user's applications, newest first, with `total`. Query: `status`, `limit` (default 20, max 100), `offset` |
+| GET | `/applications/journeys` | Bearer token | For each of the user's applications (newest 500), its status history and the score of its newest analysis |
 | GET | `/applications/:id` | Bearer token | One application |
 | PATCH | `/applications/:id` | Bearer token | Partial update of `company`, `position`, `jobUrl`, `jobDescription`, `platform`, `workMode`, `appliedAt`; `null` clears an optional field. The status is not editable here |
 | DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
