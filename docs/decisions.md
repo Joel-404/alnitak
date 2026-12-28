@@ -238,3 +238,19 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | The demo can move cards, only in the browser | Disabling it, or letting the demo write | Dragging is the best way to understand the board, and the account is shared, so nothing can be saved |
 | Native `<dialog>` | A modal library | The browser already handles the focus, Escape and the layer on top |
 | No `maxLength` on long texts: a counter and a form error | `maxLength` | The browser cuts a pasted text without saying so, and a CV would lose its end |
+
+## Phase 6: Security
+
+A review that attacked a local copy of the API and the web client. Every problem found has a test.
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| Content Security Policy written into the page at build time | Only trusting React's escaping | React already shows any injected script as text. The policy is a second barrier: a script that got in some other way would not run, and could not send the token to another site |
+| NUL characters are removed while the JSON is read | Rejecting them in each schema | PostgreSQL text cannot hold them and a CV copied from a PDF may have one. One place covers every field of every route |
+| 600 requests per IP in 5 minutes, plus the lower limits of login and register | Limits only on login and register | Stops simple scripts on every route. The counter is in memory, so it restarts with the service: enough for one instance, not for several |
+| 500 applications and 20 CVs per account | No maximum | One account could fill the free database. 500 is also what the web client loads |
+| `Cache-Control: no-store` on every answer | The default `ETag` caching | Answers hold CVs and notes, which should not stay on a shared computer |
+| `TRUST_PROXY=3` on Render, measured with repeated requests | `1`, the usual value for one proxy | Render puts Cloudflare and its own proxy in front. With `1` the limits counted a proxy, so strangers shared one limit |
+| One test compares the status transitions of the API and the web client | A shared package | One table does not justify the setup of a shared package, and the test fails as soon as the copies differ |
+
+Known and accepted for now: a token cannot be revoked before it expires (one hour), register reveals whether an email has an account (its limit makes probing slow), and there is no email verification or password recovery.

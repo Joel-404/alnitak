@@ -120,7 +120,14 @@ describe('demo', () => {
 describe('returnPath', () => {
   it('only accepts addresses inside the app', () => {
     expect(returnPath({ from: '/applications/3?tab=x' })).toBe('/applications/3?tab=x');
-    for (const from of ['//evil.example.com', 'https://evil.example.com', '', 3, undefined]) {
+    for (const from of [
+      '//evil.example.com',
+      '/\\evil.example.com',
+      'https://evil.example.com',
+      '',
+      3,
+      undefined,
+    ]) {
       expect(returnPath({ from })).toBe(returnPath(null));
     }
   });

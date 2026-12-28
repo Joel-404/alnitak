@@ -53,7 +53,9 @@ Rules:
 
 // The offer and the CV go inside tags. A text that contains one of those tags could close the
 // block early and add its own "instructions", so the tags are neutralized inside the text.
-const neutralizeTags = (text: string) => text.replace(/<\s*(\/?)\s*(cv|job_offer)\s*>/gi, '[$1$2]');
+// Attributes count too: a model can read </cv x> as the end of the block.
+const neutralizeTags = (text: string) =>
+  text.replace(/<\s*(\/?)\s*(cv|job_offer)\b[^>]*>/gi, '[$1$2]');
 
 export const buildMatchPrompt = ({ company, position, jobDescription, resume }: MatchInput) =>
   `<job_offer>
