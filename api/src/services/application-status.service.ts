@@ -8,6 +8,7 @@ import { HttpError } from '../utils/http-error.ts';
 
 // Allowed moves between statuses. `rejected` and `withdrawn` are final.
 // Moving to the current status is not a change, so no status lists itself.
+// The web client has a copy (frontend/src/applications/stages.ts); a test keeps them equal.
 export const STATUS_TRANSITIONS: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> =
   {
     saved: ['applied', 'withdrawn'],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplicationStatus } from '../src/api/types.ts';
-import { layoutSky, starRadius, type SkyStar } from '../src/sky/sky-layout.ts';
+import { layoutSky, starLabel, starRadius, type SkyStar } from '../src/sky/sky-layout.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 27);
@@ -73,6 +73,11 @@ describe('layoutSky', () => {
       expect(label.x).toBeGreaterThan(0);
       expect(Number.isFinite(head.y)).toBe(true);
     }
+  });
+
+  it('shortens a very long company name', () => {
+    expect(starLabel('Orbita Pagos')).toBe('Orbita Pagos');
+    expect(starLabel('x'.repeat(200))).toHaveLength(26);
   });
 
   it('works without any application', () => {

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { isClosed, STAGES } from '../applications/stages.ts';
 import { cx } from '../ui/cx.ts';
-import { layoutSky, type PlacedStar, type SkyStar } from './sky-layout.ts';
+import { layoutSky, starLabel, type PlacedStar, type SkyStar } from './sky-layout.ts';
 
 const dayFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 
@@ -98,7 +98,7 @@ const Star = ({ star, index, dimmed, showLabel, glow }: StarProps) => {
           textAnchor={label.anchor}
           className={cx('sky-label text-sm font-medium', closed ? 'fill-muted' : 'fill-ink')}
         >
-          {star.company}
+          {starLabel(star.company)}
         </text>
       )}
     </g>

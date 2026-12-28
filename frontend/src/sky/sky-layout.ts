@@ -36,6 +36,10 @@ export type SkyLayout = {
 const DAY = 24 * 60 * 60 * 1000;
 const LEVELS: ApplicationStatus[] = ['saved', 'applied', 'technical_test', 'interview', 'offer'];
 const LABEL_HEIGHT = 17;
+const MAX_LABEL_LENGTH = 26;
+
+export const starLabel = (company: string) =>
+  company.length > MAX_LABEL_LENGTH ? `${company.slice(0, MAX_LABEL_LENGTH - 1)}…` : company;
 
 // Without an analysis the size says nothing, so it stays in the middle.
 export const starRadius = (score: number | null) =>
@@ -95,7 +99,7 @@ export const layoutSky = (stars: SkyStar[], { width, height, now }: Options): Sk
   // Labels sit beside the star and move down until they stop covering another one.
   const labels: { from: number; to: number; y: number }[] = [];
   const withLabels = placed.map((star) => {
-    const textWidth = star.company.length * 8;
+    const textWidth = starLabel(star.company).length * 8;
     const start = star.head.x + star.radius + 8;
     const fits = start + textWidth < width - 4;
     const x = fits ? start : star.head.x - star.radius - 8;
