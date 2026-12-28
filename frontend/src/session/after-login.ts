@@ -1,4 +1,4 @@
-export const AFTER_LOGIN = '/';
+export const AFTER_LOGIN = '/applications';
 
 // The address comes from the router state, which only this app writes. Checked anyway:
 // "//other.site" is a valid path for the browser and would leave the app.

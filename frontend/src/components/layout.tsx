@@ -1,9 +1,12 @@
-import { Link, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 import { useSession } from '../session/session.tsx';
 import { Button, ButtonLink } from '../ui/button.tsx';
+import { cx } from '../ui/cx.ts';
 import { Logo } from '../ui/logo.tsx';
 
 const REPOSITORY_URL = 'https://github.com/Joel-404/alnitak';
+
+const SECTIONS = [{ to: '/applications', label: 'Applications' }];
 
 // Shared by every page: <Outlet /> is where React Router renders the current one.
 export const Layout = () => {
@@ -17,9 +20,26 @@ export const Layout = () => {
             <Logo />
             Alnitak
           </Link>
+          {session && (
+            <nav aria-label="Main" className="mr-auto flex gap-5 text-sm font-medium">
+              {SECTIONS.map(({ to, label }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    cx('py-2', isActive ? 'text-ink' : 'text-muted hover:text-ink')
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
           {session ? (
             <div className="flex items-center gap-2 text-sm">
-              <span className="max-w-40 truncate text-muted">{session.user.name}</span>
+              <span className="max-w-40 truncate text-muted max-sm:sr-only">
+                {session.user.name}
+              </span>
               <Button variant="quiet" onClick={logout} className="px-2">
                 Log out
               </Button>
