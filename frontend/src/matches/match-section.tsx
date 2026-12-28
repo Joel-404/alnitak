@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import type { Application, MatchAnalysis, ResumeSummary } from '../api/types.ts';
 import { useApplications } from '../applications/store.tsx';
 import { useSession } from '../session/session.tsx';
@@ -73,11 +74,16 @@ export const MatchSection = ({ application }: { application: Application }) => {
       }
     });
 
-  const missing = !jobDescription
-    ? 'Add the job description to this application to compare it with your CV.'
-    : resumes.length === 0
-      ? 'Add a CV to compare it with this offer.'
-      : null;
+  const missing = !jobDescription ? (
+    'Add the job description to this application to compare it with your CV.'
+  ) : resumes.length === 0 ? (
+    <>
+      <Link to="/resumes" className="text-accent underline">
+        Add a CV
+      </Link>{' '}
+      to compare it with this offer.
+    </>
+  ) : null;
 
   return (
     <div>

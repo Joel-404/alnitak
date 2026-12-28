@@ -7,6 +7,7 @@ import { HomePage } from './pages/home-page.tsx';
 import { LoginPage } from './pages/login-page.tsx';
 import { NotFoundPage } from './pages/not-found-page.tsx';
 import { RegisterPage } from './pages/register-page.tsx';
+import { ResumesPage } from './pages/resumes-page.tsx';
 import { RequireSession } from './session/require-session.tsx';
 
 export const App = () => (
@@ -19,6 +20,7 @@ export const App = () => (
         <Route element={<Workspace />}>
           <Route path="applications" element={<ApplicationsPage />} />
           <Route path="applications/:id" element={<ApplicationPage />} />
+          <Route path="resumes" element={<ResumesPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

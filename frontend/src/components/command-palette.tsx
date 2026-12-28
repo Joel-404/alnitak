@@ -12,6 +12,7 @@ const MAX_RESULTS = 8;
 const PAGES = [
   { to: '/applications', label: 'Board' },
   { to: '/applications?view=sky', label: 'Sky map' },
+  { to: '/resumes', label: 'CVs' },
 ];
 
 const Palette = ({ onClose }: { onClose: () => void }) => {

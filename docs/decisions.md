@@ -224,3 +224,17 @@ Key decisions made while building Alnitak, the alternatives considered and why e
 | React context for the session | A state library | It is the only state shared by every screen |
 | CORS with an allowlist (`WEB_ORIGINS`), none by default | `*` | Only the web client's origin can read the API from a browser. The variable is validated at startup, because a trailing slash would silently never match |
 | Vite proxies `/api` in development | Allowing `localhost` through CORS | No extra configuration to run it locally, and production never needs `localhost` in the allowlist |
+
+### Screens
+
+| Decision | Alternative | Why |
+| --- | --- | --- |
+| The sky map is SVG drawn by React, with its geometry in a pure function (`sky-layout.ts`) | A chart library, or canvas | No library draws this shape, and SVG stars can be real links with a name for screen readers. The geometry is tested with plain numbers |
+| `GET /applications/journeys` returns the history of every application at once | One request per application from the browser | The board and the map need all of them. Two queries whatever the number, instead of N requests |
+| Applications loaded once and kept in a context | A cache library such as TanStack Query | Every screen shows the same list, so one shared copy is enough. With more kinds of shared data, a library would be worth it |
+| A move shows at once and is undone if the API rejects it | Waiting for the answer | The API can take a second. A `409` reloads everything, because the screen was already old |
+| Native drag and drop, plus a menu on every card | A drag and drop library | The native one does not work by touch or keyboard, and the menu covers both without another dependency |
+| The allowed transitions are repeated in the web client | Asking the API on every drag | They only decide what to offer. The API still decides, and a rejected move goes back |
+| The demo can move cards, only in the browser | Disabling it, or letting the demo write | Dragging is the best way to understand the board, and the account is shared, so nothing can be saved |
+| Native `<dialog>` | A modal library | The browser already handles the focus, Escape and the layer on top |
+| No `maxLength` on long texts: a counter and a form error | `maxLength` | The browser cuts a pasted text without saying so, and a CV would lose its end |

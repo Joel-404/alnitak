@@ -79,3 +79,9 @@ export type MatchAnalysis = {
   model: string;
   createdAt: string;
 };
+
+export type Resume = Omit<ResumeSummary, 'contentLength'> & { content: string };
+
+// What the forms send. When editing, null clears a field.
+export type ApplicationInput = Pick<Application, 'company' | 'position'> &
+  Pick<Application, 'jobUrl' | 'jobDescription' | 'platform' | 'workMode' | 'appliedAt'>;
