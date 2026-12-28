@@ -49,6 +49,14 @@ export type ApplicationEvent = {
   changedAt: Date;
 };
 
+// What happened to one application, in the shape the board and the sky map draw.
+export type ApplicationJourney = {
+  applicationId: string;
+  // Score of the newest analysis, null when there is none.
+  latestScore: number | null;
+  events: ApplicationEvent[];
+};
+
 export type StatusChange = {
   from: ApplicationStatus;
   to: ApplicationStatus;
@@ -63,6 +71,7 @@ export interface ApplicationsRepository {
   delete(userId: string, id: string): Promise<boolean>;
   changeStatus(userId: string, id: string, change: StatusChange): Promise<Application | null>;
   listEvents(userId: string, id: string): Promise<ApplicationEvent[]>;
+  listJourneys(userId: string, limit: number): Promise<ApplicationJourney[]>;
 }
 
 type ApplicationRow = {
@@ -202,6 +211,41 @@ export const createApplicationsRepository = (pool: Pool): ApplicationsRepository
       ]);
 
       return { items: items.rows.map(toApplication), total: Number(count.rows[0].total) };
+    },
+
+    // Two queries whatever the number of applications, instead of one per application.
+    async listJourneys(userId, limit) {
+      const { rows: applications } = await pool.query<{ id: string; score: number | null }>(
+        `SELECT a.id, latest.score
+         FROM applications a
+         LEFT JOIN LATERAL (
+           SELECT score
+           FROM match_analyses
+           WHERE application_id = a.id
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1
+         ) latest ON true
+         WHERE a.user_id = $1
+         ORDER BY a.created_at DESC, a.id DESC
+         LIMIT $2`,
+        [userId, limit],
+      );
+
+      const { rows: events } = await pool.query<ApplicationEventRow & { application_id: string }>(
+        `SELECT id, application_id, from_status, to_status, note, changed_at
+         FROM application_events
+         WHERE application_id = ANY($1::bigint[])
+         ORDER BY changed_at, id`,
+        [applications.map(({ id }) => id)],
+      );
+
+      const byApplication = Map.groupBy(events, (event) => event.application_id);
+
+      return applications.map(({ id, score }) => ({
+        applicationId: id,
+        latestScore: score,
+        events: (byApplication.get(id) ?? []).map(toApplicationEvent),
+      }));
     },
 
     async update(userId, id, changes) {

@@ -16,6 +16,8 @@ export const createApplicationsRouter = (service: ApplicationsService) => {
 
   router.post('/', requireAuth, validateBody(createApplicationSchema), controller.create);
   router.get('/', requireAuth, controller.list);
+  // Before /:id, which would take "journeys" for an id.
+  router.get('/journeys', requireAuth, controller.listJourneys);
   router.get('/:id', requireAuth, validId, controller.getById);
   router.patch(
     '/:id',
