@@ -49,3 +49,10 @@ export type ApplicationEvent = {
   note: string | null;
   changedAt: string;
 };
+
+export type ApplicationJourney = {
+  applicationId: string;
+  latestScore: number | null;
+  // Oldest first
+  events: ApplicationEvent[];
+};
