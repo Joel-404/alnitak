@@ -66,6 +66,7 @@ export const createApp = ({
     res.status(200).json({
       name: 'Alnitak API',
       description: 'Job application tracker with AI-powered CV-to-offer matching',
+      web: 'https://alnitak-web.onrender.com',
       health: '/health',
       demo: 'POST /auth/demo returns a read-only token, no account needed',
       source: 'https://github.com/Joel-404/alnitak',

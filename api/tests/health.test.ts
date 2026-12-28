@@ -34,6 +34,7 @@ describe('unknown routes', () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.name, 'Alnitak API');
+    assert.equal(res.body.web, 'https://alnitak-web.onrender.com');
     assert.equal(res.body.health, '/health');
   });
 });
