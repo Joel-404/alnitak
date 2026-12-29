@@ -35,7 +35,7 @@ const applicationNotFound = () => new HttpError(404, 'Application not found');
 export const createApplicationStatusService = (
   applications: Dependencies,
 ): ApplicationStatusService => ({
-  async changeStatus(userId, id, { status: to, note }) {
+  async changeStatus(userId, id, { status: to, note, appliedAt }) {
     const current = await applications.findById(userId, id);
 
     if (!current) {
@@ -52,7 +52,13 @@ export const createApplicationStatusService = (
       });
     }
 
-    const updated = await applications.changeStatus(userId, id, { from, to, note });
+    const updated = await applications.changeStatus(userId, id, {
+      from,
+      to,
+      note,
+      // The server only knows the UTC day, so the client's is better when there is one.
+      ...(to === 'applied' && { appliedAt: appliedAt ?? new Date().toISOString().slice(0, 10) }),
+    });
 
     if (!updated) {
       // The status changed (or the application was deleted) between the read and the update.

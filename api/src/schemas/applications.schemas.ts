@@ -62,6 +62,8 @@ export const listApplicationsQuerySchema = z.object({
 });
 
 export const changeStatusSchema = z.object({
+  // The day it was sent, in the user's time zone. Only used when moving to `applied`.
+  appliedAt: optionalFields.appliedAt.optional(),
   status,
   note: z.string().trim().min(1).max(1000).optional(),
 });
