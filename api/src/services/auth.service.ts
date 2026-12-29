@@ -16,9 +16,12 @@ export type AuthService = {
   login(input: LoginInput): Promise<LoginResult>;
   demo(): Promise<LoginResult>;
   getCurrentUser(userId: string): Promise<User>;
+  deleteAccount(userId: string, password: string): Promise<void>;
 };
 
 const dummyHashPromise = argon2.hash('timing-equalizer-password');
+
+const invalidToken = () => new HttpError(401, 'Invalid or expired token');
 
 const invalidCredentials = () => new HttpError(401, 'Invalid email or password');
 
@@ -75,9 +78,26 @@ export const createAuthService = (users: UsersRepository): AuthService => ({
     const user = await users.findById(userId);
 
     if (!user) {
-      throw new HttpError(401, 'Invalid or expired token');
+      throw invalidToken();
     }
 
     return user;
+  },
+
+  // The password is asked again because this cannot be undone: a stolen token or a session left
+  // open must not be enough. A wrong one is a 403, since the token itself is valid and a 401
+  // would end the session in the web client.
+  async deleteAccount(userId, password) {
+    const passwordHash = await users.findPasswordHash(userId);
+
+    if (!passwordHash) {
+      throw invalidToken();
+    }
+
+    if (!(await argon2.verify(passwordHash, password))) {
+      throw new HttpError(403, 'Wrong password');
+    }
+
+    await users.delete(userId);
   },
 });

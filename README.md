@@ -96,6 +96,7 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | POST | `/auth/login` | No | Returns a JWT valid for 1 hour. `429` after 10 failed attempts in 15 minutes |
 | POST | `/auth/demo` | No | Returns a token for the read-only demo account, valid for 1 hour |
 | GET | `/auth/me` | Bearer token | The authenticated user |
+| DELETE | `/auth/me` | Bearer token | Delete the account with its applications, CVs and analyses. Needs the `password` in the body; `403` if it is wrong |
 | POST | `/applications` | Bearer token | Create an application. `status` defaults to `saved`; its first history event is recorded in the same transaction |
 | GET | `/applications` | Bearer token | The user's applications, newest first, with `total`. Query: `status`, `limit` (default 20, max 100), `offset` |
 | GET | `/applications/journeys` | Bearer token | For each of the user's applications (at most 500 per account), its status history and the score of its newest analysis |

@@ -40,10 +40,20 @@ export const Layout = () => {
           )}
           {session ? (
             <div className="flex items-center gap-2 text-sm">
-              <span className="max-w-40 truncate text-muted max-sm:sr-only">
-                {session.user.name}
-              </span>
-              <Button variant="quiet" onClick={logout} className="px-2">
+              <NavLink
+                to="/account"
+                className={({ isActive }) =>
+                  cx('py-2 font-medium', isActive ? 'text-ink' : 'text-muted hover:text-ink')
+                }
+              >
+                {/* On a phone there is no room for a long name. */}
+                <span className="block max-w-40 truncate max-sm:sr-only">{session.user.name}</span>
+                <span aria-hidden="true" className="sm:hidden">
+                  Account
+                </span>
+              </NavLink>
+              {/* On a phone it is in the account page. */}
+              <Button variant="quiet" onClick={logout} className="px-2 max-sm:hidden">
                 Log out
               </Button>
             </div>

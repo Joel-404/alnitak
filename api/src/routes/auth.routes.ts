@@ -3,7 +3,7 @@ import { createAuthController } from '../controllers/auth.controller.ts';
 import { createLoginLimiter, createRegisterLimiter } from '../middlewares/rate-limit.ts';
 import { requireAuth } from '../middlewares/require-auth.ts';
 import { validateBody } from '../middlewares/validate.ts';
-import { loginSchema, registerSchema } from '../schemas/auth.schemas.ts';
+import { deleteAccountSchema, loginSchema, registerSchema } from '../schemas/auth.schemas.ts';
 import type { AuthService } from '../services/auth.service.ts';
 
 type AuthRouterOptions = {
@@ -25,6 +25,14 @@ export const createAuthRouter = (
   router.post('/login', loginLimiter, validateBody(loginSchema), controller.login);
   router.post('/demo', controller.demo);
   router.get('/me', requireAuth, controller.me);
+  // Same counter as login: both let someone try passwords.
+  router.delete(
+    '/me',
+    requireAuth,
+    loginLimiter,
+    validateBody(deleteAccountSchema),
+    controller.deleteMe,
+  );
 
   return router;
 };

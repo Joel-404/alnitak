@@ -101,8 +101,7 @@ export const createApiClient = ({ baseUrl, token, onUnauthorized }: ApiClientOpt
       send<T>('POST', path, { ...options, body }),
     patch: <T>(path: string, body: unknown, options?: Omit<RequestOptions, 'body'>) =>
       send<T>('PATCH', path, { ...options, body }),
-    delete: (path: string, options?: Omit<RequestOptions, 'body'>) =>
-      send<void>('DELETE', path, options),
+    delete: (path: string, options?: RequestOptions) => send<void>('DELETE', path, options),
   };
 };
 

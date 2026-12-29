@@ -23,6 +23,7 @@ const fakeAuth: AuthService = {
   async demo() {
     return { token: 'demo-token', tokenType: 'Bearer', expiresIn: 3600, user };
   },
+  async deleteAccount() {},
   async getCurrentUser() {
     return user;
   },
@@ -49,7 +50,7 @@ describe('login rate limiting', () => {
     const res = await login(app, 'wrong-3');
 
     assert.equal(res.status, 429);
-    assert.equal(res.body.error.message, 'Too many failed login attempts, try again later');
+    assert.equal(res.body.error.message, 'Too many failed password attempts, try again later');
   });
 
   it('blocks even the correct password once the limit is reached', async () => {
