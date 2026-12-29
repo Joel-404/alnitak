@@ -26,5 +26,14 @@ export const createAuthController = (auth: AuthService) => {
     res.status(200).json({ user });
   };
 
-  return { register, login, demo, me };
+  const deleteMe: RequestHandler = async (req, res) => {
+    if (!req.userId) {
+      throw new HttpError(401, 'Missing or malformed Authorization header');
+    }
+
+    await auth.deleteAccount(req.userId, req.body.password);
+    res.status(204).end();
+  };
+
+  return { register, login, demo, me, deleteMe };
 };

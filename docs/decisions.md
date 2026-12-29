@@ -252,5 +252,7 @@ A review that attacked a local copy of the API and the web client. Every problem
 | `Cache-Control: no-store` on every answer | The default `ETag` caching | Answers hold CVs and notes, which should not stay on a shared computer |
 | `TRUST_PROXY=3` on Render, measured with repeated requests | `1`, the usual value for one proxy | Render puts Cloudflare and its own proxy in front. With `1` the limits counted a proxy, so strangers shared one limit |
 | One test compares the status transitions of the API and the web client | A shared package | One table does not justify the setup of a shared package, and the test fails as soon as the copies differ |
+| Deleting the account asks for the password again, and a wrong one is a `403` | Only the token | A stolen token or a session left open must not be enough for something that cannot be undone. It shares the counter of failed logins, so it is not a second place to guess passwords |
+| Accounts are really deleted, with `ON DELETE CASCADE` | Marking them as deleted | A CV is personal data. Whoever deletes the account expects the data to be gone |
 
 Known and accepted for now: a token cannot be revoked before it expires (one hour), register reveals whether an email has an account (its limit makes probing slow), and there is no email verification or password recovery.

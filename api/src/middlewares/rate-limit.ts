@@ -33,7 +33,7 @@ export const createLoginLimiter = ({
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (req, res, next) => {
-      next(new HttpError(429, 'Too many failed login attempts, try again later'));
+      next(new HttpError(429, 'Too many failed password attempts, try again later'));
     },
   });
 

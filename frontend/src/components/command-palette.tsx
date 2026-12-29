@@ -13,6 +13,7 @@ const PAGES = [
   { to: '/applications', label: 'Board' },
   { to: '/applications?view=sky', label: 'Sky map' },
   { to: '/resumes', label: 'CVs' },
+  { to: '/account', label: 'Account' },
 ];
 
 const Palette = ({ onClose }: { onClose: () => void }) => {

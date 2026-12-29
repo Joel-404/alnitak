@@ -37,6 +37,19 @@ const createFakeUsersRepository = () => {
     async findDemo() {
       return null;
     },
+
+    async findPasswordHash(id) {
+      return saved.find((user) => user.id === id)?.passwordHash ?? null;
+    },
+
+    async delete(id) {
+      const index = saved.findIndex((user) => user.id === id);
+      if (index < 0) {
+        return false;
+      }
+      saved.splice(index, 1);
+      return true;
+    },
   };
 
   return { repository, saved };

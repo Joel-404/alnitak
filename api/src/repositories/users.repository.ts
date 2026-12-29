@@ -23,6 +23,10 @@ export interface UsersRepository {
   findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
   findById(id: string): Promise<User | null>;
   findDemo(): Promise<User | null>;
+  findPasswordHash(id: string): Promise<string | null>;
+  // Everything the user owns goes with them: every table has ON DELETE CASCADE.
+  // The demo account is never deleted.
+  delete(id: string): Promise<boolean>;
 }
 
 type UserRow = {
@@ -83,6 +87,27 @@ export const createUsersRepository = (pool: Pool): UsersRepository => ({
     );
 
     return rows.length === 0 ? null : toUser(rows[0]);
+  },
+
+  async findPasswordHash(id) {
+    const { rows } = await pool.query<{ password_hash: string }>(
+      `SELECT password_hash
+       FROM users
+       WHERE id = $1`,
+      [id],
+    );
+
+    return rows[0]?.password_hash ?? null;
+  },
+
+  async delete(id) {
+    const { rowCount } = await pool.query(
+      `DELETE FROM users
+       WHERE id = $1 AND NOT is_demo`,
+      [id],
+    );
+
+    return rowCount === 1;
   },
 
   async findDemo() {
