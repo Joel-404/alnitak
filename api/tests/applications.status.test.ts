@@ -34,6 +34,41 @@ const changeStatus = (token: string, id: string, body: object) =>
     .set('Authorization', `Bearer ${token}`)
     .send(body);
 
+describe('application date when moving to applied', () => {
+  const move = async (dates: { existing?: string; sent?: string }, status = 'applied') => {
+    const { token, userId } = await registerAndLogin();
+    const { id } = await applications.create(userId, {
+      company: 'Acme',
+      position: 'Backend Developer',
+      status: status === 'applied' ? 'saved' : 'applied',
+      appliedAt: dates.existing,
+    });
+    const res = await changeStatus(token, id, { status, appliedAt: dates.sent });
+    return res.body.application?.appliedAt ?? res.status;
+  };
+
+  it('uses the day sent by the client', async () => {
+    assert.equal(await move({ sent: '2026-12-28' }), '2026-12-28');
+  });
+
+  it('uses the current UTC day without one', async () => {
+    const before = new Date().toISOString().slice(0, 10);
+    const date = await move({});
+    const after = new Date().toISOString().slice(0, 10);
+
+    assert.ok(date === before || date === after);
+  });
+
+  it('keeps a date that was already there', async () => {
+    assert.equal(await move({ existing: '2026-12-01', sent: '2026-12-28' }), '2026-12-01');
+  });
+
+  it('ignores it for any other status, and rejects an invalid one', async () => {
+    assert.equal(await move({ sent: '2026-12-28' }, 'interview'), 200);
+    assert.equal(await move({ sent: 'yesterday' }), 400);
+  });
+});
+
 describe('POST /applications/:id/status', () => {
   it('changes the status and records the event with its note', async () => {
     const { token, userId } = await registerAndLogin();

@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { localDay } from '../src/ui/local-day.ts';
 import { application, workspaceRoutes } from './fixtures.ts';
 import { jsonResponse, mockApi, signIn } from './helpers.ts';
 import { button, click, renderApp } from './render-app.tsx';
@@ -56,6 +57,20 @@ describe('application board', () => {
     expect(within(column('Interview')).getByText('Orbita Pagos')).toBeInTheDocument();
     expect(sent).toEqual({ status: 'interview' });
     expect(screen.getByText('Orbita Pagos moved to Interview')).toBeInTheDocument();
+  });
+
+  it('sends the day of the user when moving to applied', async () => {
+    let sent: unknown;
+    await openBoard({
+      'POST /applications/2/status': (body: unknown) => {
+        sent = body;
+        return jsonResponse(200, { application: application('2', 'Faro Labs', 'applied') });
+      },
+    });
+
+    await drag('Faro Labs', 'Applied');
+
+    expect(sent).toEqual({ status: 'applied', appliedAt: localDay(new Date()) });
   });
 
   it('ignores a drop the API would not allow', async () => {

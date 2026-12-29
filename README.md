@@ -102,7 +102,7 @@ Only repositories contain SQL and only `src/ai/` talks to the model provider, so
 | GET | `/applications/:id` | Bearer token | One application |
 | PATCH | `/applications/:id` | Bearer token | Partial update of `company`, `position`, `jobUrl`, `jobDescription`, `platform`, `workMode`, `appliedAt`; `null` clears an optional field. The status is not editable here |
 | DELETE | `/applications/:id` | Bearer token | Delete an application and its history. `204` |
-| POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. `422` for a transition that is not allowed, `409` if another request changed the status first |
+| POST | `/applications/:id/status` | Bearer token | Change the status and record it in the history, with an optional note. Moving to `applied` fills the application date if it is empty (optional `appliedAt`, today by default). `422` for a transition that is not allowed, `409` if another request changed the status first |
 | GET | `/applications/:id/events` | Bearer token | The application's status history, oldest first |
 | POST | `/applications/:id/match` | Bearer token | Compare one of the user's CVs (`resumeId`) with the application's job description using Claude: score 0 to 100, verdict, strengths with evidence, gaps, and suggestions. `201` for a new analysis, `200` with `cached: true` for an identical earlier one. `422` without a job description, `429` after the daily limit, `503` if AI is not configured |
 | GET | `/applications/:id/matches` | Bearer token | The application's analyses, newest first |

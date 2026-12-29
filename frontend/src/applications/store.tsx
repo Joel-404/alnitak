@@ -16,6 +16,7 @@ import type {
   ApplicationStatus,
 } from '../api/types.ts';
 import { useSession } from '../session/session.tsx';
+import { localDay } from '../ui/local-day.ts';
 import { errorMessage } from '../ui/use-submit.ts';
 
 type Data = {
@@ -176,7 +177,13 @@ export const ApplicationsProvider = ({ children }: { children: ReactNode }) => {
       },
 
       async move(application, to, note) {
-        const moved = { ...application, status: to };
+        // The user's day: the server only knows the UTC one, already tomorrow at night in Colombia.
+        const appliedAt = to === 'applied' ? localDay(new Date()) : undefined;
+        const moved = {
+          ...application,
+          status: to,
+          appliedAt: application.appliedAt ?? appliedAt ?? null,
+        };
         // Shown at once: waiting for the server would make the card jump back and forth.
         update((data) => withApplication(data, moved));
 
@@ -186,7 +193,7 @@ export const ApplicationsProvider = ({ children }: { children: ReactNode }) => {
           try {
             const res = await api.post<{ application: Application }>(
               `/applications/${application.id}/status`,
-              { status: to, note },
+              { status: to, note, appliedAt },
             );
             saved = res.application;
           } catch (err) {

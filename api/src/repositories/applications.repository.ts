@@ -61,6 +61,8 @@ export type StatusChange = {
   from: ApplicationStatus;
   to: ApplicationStatus;
   note?: string;
+  // Fills the application date if it is empty.
+  appliedAt?: string;
 };
 
 export interface ApplicationsRepository {
@@ -289,7 +291,7 @@ export const createApplicationsRepository = (pool: Pool): ApplicationsRepository
     // Compare-and-set: the update only applies while the status is still `from`.
     // A concurrent change to the same row waits for the row lock, then matches no row,
     // so two requests can never both move the status away from the same value.
-    async changeStatus(userId, id, { from, to, note }) {
+    async changeStatus(userId, id, { from, to, note, appliedAt }) {
       const client = await pool.connect();
 
       try {
@@ -297,10 +299,10 @@ export const createApplicationsRepository = (pool: Pool): ApplicationsRepository
 
         const { rows } = await client.query<ApplicationRow>(
           `UPDATE applications
-           SET status = $3, updated_at = now()
+           SET status = $3, applied_at = COALESCE(applied_at, $5), updated_at = now()
            WHERE id = $1 AND user_id = $2 AND status = $4
            RETURNING ${COLUMNS}`,
-          [id, userId, to, from],
+          [id, userId, to, from, appliedAt ?? null],
         );
 
         if (rows.length === 0) {
